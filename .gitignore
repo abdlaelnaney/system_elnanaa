@@ -42,3 +42,4 @@ public/uploads/
 
 # حزمة الكود المصدري
 public/*.zip
+.neon
