@@ -123,7 +123,8 @@ git push -u origin main
 4. Vercel سيكتشف Next.js تلقائياً — **لا تغيّر أي إعداد Build**
 5. في قسم **Environment Variables** أضف:
    - `DATABASE_URL` = رابط قاعدة البيانات
-   - `COACH_PIN` = الرمز السري الجديد
+   - `COACH_EMAIL` = `abdlaelnaney62@gmail.com`
+   - `COACH_PIN` = `Ab3456789`
 6. اضغط **Deploy** ✅
 
 ### 4️⃣ أنشئ الجداول في قاعدة بيانات الإنتاج (Neon)
