@@ -95,7 +95,7 @@ export default function Header() {
             href="/intake"
             className="btn-shine hidden items-center gap-2 rounded-full bg-gradient-to-l from-gold-400 to-gold-600 px-6 py-2.5 text-sm font-extrabold text-coal-950 shadow-[0_10px_30px_-10px_rgba(217,164,65,0.7)] transition-transform duration-300 hover:scale-105 lg:inline-flex"
           >
-            استبيان مجاني
+            التسجيل
             <ArrowLeft size={16} />
           </a>
           <button
@@ -130,7 +130,7 @@ export default function Header() {
             onClick={() => setOpen(false)}
             className="rounded-xl px-4 py-3 text-sm font-bold text-gold-300/90 transition-colors hover:bg-white/5"
           >
-            استبيان مجاني
+            التسجيل
           </a>
           <Link
             href="/login"

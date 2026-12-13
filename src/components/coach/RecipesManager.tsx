@@ -36,6 +36,7 @@ export default function RecipesManager({ headers }: { headers: Record<string, st
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [removingId, setRemovingId] = useState<number | null>(null);
+  const [selectedRecipe, setSelectedRecipe] = useState<RecipeRow | null>(null);
   const imgRef = useRef<HTMLInputElement>(null);
 
   const [form, setForm] = useState({
@@ -239,7 +240,16 @@ export default function RecipesManager({ headers }: { headers: Record<string, st
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((recipe) => (
-            <article key={recipe.id} className="overflow-hidden rounded-[1.5rem] border border-white/10 bg-coal-900/60 transition hover:border-gold-500/40">
+            <article
+              key={recipe.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => setSelectedRecipe(recipe)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") setSelectedRecipe(recipe);
+              }}
+              className="cursor-pointer overflow-hidden rounded-[1.5rem] border border-white/10 bg-coal-900/60 transition hover:border-gold-500/40"
+            >
               {recipe.image && (
                 <img src={recipe.image} alt={recipe.name} className="h-36 w-full object-cover" />
               )}
@@ -282,7 +292,10 @@ export default function RecipesManager({ headers }: { headers: Record<string, st
                     التركيب: {recipe.ingredients?.length ?? 0} مكوناً
                   </span>
                   <button
-                    onClick={() => remove(recipe)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void remove(recipe);
+                    }}
                     disabled={removingId === recipe.id}
                     className="inline-flex items-center gap-1.5 rounded-full border border-red-400/30 px-3 py-1.5 text-[10px] font-black text-red-300 transition hover:bg-red-500/15 disabled:opacity-50"
                   >
@@ -295,6 +308,64 @@ export default function RecipesManager({ headers }: { headers: Record<string, st
           ))}
         </div>
       )}
+
+      <Modal
+        open={Boolean(selectedRecipe)}
+        onClose={() => setSelectedRecipe(null)}
+        wide
+        title={selectedRecipe?.name ?? "تفاصيل الوصفة"}
+        subtitle={selectedRecipe?.nameEn ?? selectedRecipe?.category ?? ""}
+      >
+        {selectedRecipe && (
+          <div className="space-y-5">
+            {selectedRecipe.image && (
+              <img src={selectedRecipe.image} alt={selectedRecipe.name} className="aspect-video w-full rounded-2xl border border-white/10 object-cover" />
+            )}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {[
+                ["الفئة", selectedRecipe.category],
+                ["السعرات", `${Math.round(selectedRecipe.calories)} سعر`],
+                ["البروتين", `${Math.round(selectedRecipe.protein)} جم`],
+                ["الكارب", `${Math.round(selectedRecipe.carbs)} جم`],
+                ["الدهون", `${Math.round(selectedRecipe.fats)} جم`],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-3 text-center">
+                  <div className="text-[9px] font-bold text-bone/40">{label}</div>
+                  <div className="mt-1 text-xs font-black text-gold-300">{value}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+              <h3 className="text-sm font-black text-gold-300">المكونات والكميات</h3>
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {(selectedRecipe.ingredients ?? []).map((ingredient, index) => (
+                  <div key={`${ingredient.name}-${index}`} className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] px-3 py-2.5">
+                    <span className="text-xs font-extrabold">{ingredient.name}</span>
+                    <span className="text-xs font-black text-gold-300">{ingredient.grams} جم</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4">
+              <h3 className="text-sm font-black text-gold-300">طريقة التحضير خطوة بخطوة</h3>
+              <ol className="mt-3 space-y-2">
+                {(
+                  selectedRecipe.steps
+                    ? selectedRecipe.steps.split(/\n+/).filter((step) => step.trim())
+                    : ["لا توجد خطوات تحضير مسجلة لهذه الوصفة."]
+                ).map((step, index) => (
+                  <li key={`${index}-${step}`} className="flex items-start gap-3 rounded-xl bg-coal-950/40 px-3 py-3 text-[12px] leading-7 text-bone/70">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold-500 text-coal-950 text-[10px] font-black">{index + 1}</span>
+                    <span>{step.replace(/^\d+[).:-]\s*/, "")}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {/* نافذة إضافة وصفة */}
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} wide title="وصفة جديدة" subtitle="المكونات من المكتبة تحسب القيم تلقائياً (يمكنك تعديل الإجمالي يدوياً)">

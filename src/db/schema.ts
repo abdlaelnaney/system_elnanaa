@@ -59,6 +59,8 @@ export const subscriptions = pgTable("subscriptions", {
   frontPhoto: text("front_photo"),
   sidePhoto: text("side_photo"),
   backPhoto: text("back_photo"),
+  paidAmount: real("paid_amount").notNull().default(0),
+  remainingAmount: real("remaining_amount").notNull().default(0),
   notes: text("notes"),
   status: text("status").notNull().default("pending"),
   trainingType: text("training_type").notNull().default("online"),
@@ -116,6 +118,8 @@ export const intakes = pgTable("intakes", {
   frontPhoto: text("front_photo"),
   sidePhoto: text("side_photo"),
   backPhoto: text("back_photo"),
+  paidAmount: real("paid_amount").notNull().default(0),
+  remainingAmount: real("remaining_amount").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

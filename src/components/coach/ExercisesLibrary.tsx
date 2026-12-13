@@ -25,6 +25,7 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({ name: "", muscleGroup: "صدر", videoUrl: "" });
   const [editingVideo, setEditingVideo] = useState<ExerciseRow | null>(null);
+  const [playingVideo, setPlayingVideo] = useState<ExerciseRow | null>(null);
   const [videoValue, setVideoValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -166,15 +167,14 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
                   </span>
                   {exercise.isCustom && <CoachBadge tone="green">مخصص</CoachBadge>}
                 </span>
-                {exercise.videoUrl && (
-                  <video
-                    src={exercise.videoUrl}
-                    controls
-                    preload="metadata"
-                    className="mt-2 aspect-video w-full rounded-xl border border-white/10 bg-black"
-                  />
-                )}
               </span>
+              <button
+                onClick={() => setPlayingVideo(exercise)}
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-bone/40 transition hover:border-gold-500/50 hover:text-gold-300"
+                aria-label="تشغيل فيديو التمرين"
+              >
+                <Video size={13} />
+              </button>
               <button
                 onClick={() => {
                   setEditingVideo(exercise);
@@ -272,6 +272,29 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
         </form>
       </Modal>
       <Modal
+        open={Boolean(playingVideo)}
+        onClose={() => setPlayingVideo(null)}
+        title={playingVideo?.name ?? "فيديو التمرين"}
+        subtitle="مشغل داخلي — بدون YouTube"
+        wide
+      >
+        {playingVideo?.videoUrl ? (
+          <video
+            src={playingVideo.videoUrl}
+            controls
+            playsInline
+            autoPlay
+            className="aspect-video w-full rounded-2xl bg-black object-contain"
+          />
+        ) : (
+          <div className="grid min-h-52 place-items-center rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-6 text-center text-sm font-bold leading-7 text-bone/50">
+            لم يُعيّن فيديو لهذا التمرين بعد.
+            <br />
+            استخدم زر تعديل الفيديو لإضافة مسار داخلي.
+          </div>
+        )}
+      </Modal>
+      <Modal
         open={Boolean(editingVideo)}
         onClose={() => setEditingVideo(null)}
         title="تعديل فيديو التمرين"
@@ -289,6 +312,9 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
               dir="ltr"
             />
             <p className="mt-1.5 text-[10px] leading-5 text-bone/40">يُشغّل الفيديو داخل مشغل النظام ولا يستخدم YouTube.</p>
+            {videoValue && (
+              <video src={videoValue} controls playsInline preload="metadata" className="mt-3 aspect-video w-full rounded-xl bg-black object-contain" />
+            )}
           </div>
           <button
             type="button"

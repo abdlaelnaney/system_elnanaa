@@ -53,6 +53,11 @@ export default function Registration() {
   const [packageId, setPackageId] = useState<string>("transform");
   const [paymentMethod, setPaymentMethod] = useState<string>("instapay");
   const [trainingType, setTrainingType] = useState<"floor" | "online">("floor");
+  const [floorPackageId, setFloorPackageId] = useState<"starter" | "transform" | "elite">("starter");
+  const [paidAmount, setPaidAmount] = useState("");
+  const floorPackage = PACKAGE_OPTIONS.find((pkg) => pkg.id === floorPackageId);
+  const paid = Math.max(0, Number(paidAmount) || 0);
+  const floorRemaining = Math.max(0, (floorPackage?.price ?? 0) - paid);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -98,8 +103,10 @@ export default function Registration() {
     try {
       const data = new FormData(form);
       data.set("trainingType", trainingType);
-      data.set("packageId", trainingType === "floor" ? "floor" : packageId);
+      data.set("packageId", trainingType === "floor" ? floorPackageId : packageId);
       data.set("paymentMethod", trainingType === "floor" ? "gym" : paymentMethod);
+      data.set("paidAmount", trainingType === "floor" ? String(paid) : "0");
+      data.set("remainingAmount", trainingType === "floor" ? String(floorRemaining) : "0");
       if (trainingType === "floor" && (!inbody || !photos.frontPhoto || !photos.sidePhoto || !photos.backPhoto)) {
         setError("تسجيل Floor يتطلب صورة InBody و3 صور للجسم بوضوح");
         setStatus("error");
@@ -146,8 +153,9 @@ export default function Registration() {
             </span>
             <h3 className="mt-7 text-2xl font-black leading-relaxed">{message}</h3>
             <p className="mt-4 text-sm leading-8 text-bone/60">
-              احتفظ بلقطة شاشة من إيصال الدفع — سيتم مراجعة طلبك وتفعيل اشتراكك
-              بعد تأكيد التحويل مباشرة.
+              {trainingType === "floor"
+                ? "تم تسجيل طلب الاشتراك داخل الجيم. سيتم تأكيد الباقة والمبلغ المتبقي مباشرة مع الكابتن."
+                : "احتفظ بلقطة شاشة من إيصال الدفع — سيتم مراجعة طلبك وتفعيل اشتراكك بعد تأكيد التحويل مباشرة."}
             </p>
             <button
               onClick={reset}
@@ -335,6 +343,56 @@ export default function Registration() {
               </p>
             </fieldset>
 
+            {trainingType === "floor" && (
+              <fieldset>
+                <legend className="mb-4 flex items-center gap-2.5 text-base font-black sm:mb-5 sm:gap-3 sm:text-lg">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gold-500/15 text-xs text-gold-300 sm:h-9 sm:w-9 sm:text-sm">3</span>
+                  الاشتراك داخل الجيم
+                </legend>
+                <p className="mb-4 rounded-2xl border border-gold-500/25 bg-gold-500/[0.06] px-4 py-3 text-[12px] font-bold leading-6 text-bone/65">
+                  اشتراكك يتم مباشرة مع الكابتن داخل الجيم. لا توجد بوابة دفع إلكتروني في هذا المسار.
+                </p>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
+                  {PACKAGE_OPTIONS.map((pkg) => (
+                    <button
+                      key={pkg.id}
+                      type="button"
+                      onClick={() => setFloorPackageId(pkg.id)}
+                      className={`rounded-2xl border p-4 text-start transition ${floorPackageId === pkg.id ? "border-gold-500 bg-gold-500/10" : "border-white/10 bg-white/[0.02]"}`}
+                    >
+                      <span className="block text-sm font-black">{pkg.title}</span>
+                      <span className="mt-2 block text-xl font-black text-gold-300">
+                        {pkg.price.toLocaleString("ar-EG")} ج.م
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-2 block text-xs font-bold text-bone/60">دفعت فلوس كام *</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={floorPackage?.price ?? 0}
+                      value={paidAmount}
+                      onChange={(e) => setPaidAmount(e.target.value)}
+                      className="field text-center font-black tabular-nums"
+                      placeholder="0"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-xs font-bold text-bone/60">باقي فلوس كام</label>
+                    <input
+                      type="number"
+                      value={floorRemaining}
+                      readOnly
+                      className="field text-center font-black tabular-nums text-gold-300"
+                    />
+                  </div>
+                </div>
+              </fieldset>
+            )}
+
             {trainingType === "online" && (
             <>
             {/* الباقة */}
@@ -464,12 +522,16 @@ export default function Registration() {
               {status === "sending" ? (
                 <>
                   <Loader2 size={20} className="animate-spin" />
-                  جارٍ إرسال طلب الاشتراك…
+                  جارٍ حفظ التسجيل…
                 </>
               ) : (
                 <>
-                  إرسال طلب الاشتراك
-                  {selectedPackage && (
+                  {trainingType === "floor" ? "تأكيد اشتراك Floor" : "إرسال طلب الاشتراك"}
+                  {trainingType === "floor" && floorPackage ? (
+                    <span className="rounded-full bg-coal-950/15 px-3 py-1 text-xs">
+                      متبقي {floorRemaining.toLocaleString("ar-EG")} ج.م
+                    </span>
+                  ) : selectedPackage && (
                     <span className="rounded-full bg-coal-950/15 px-3 py-1 text-xs">
                       {selectedPackage.price.toLocaleString("ar-EG")} ج.م
                     </span>

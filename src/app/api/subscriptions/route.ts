@@ -24,6 +24,9 @@ export async function POST(req: Request) {
     const paymentReference = String(form.get("paymentReference") ?? "").trim();
     const notes = String(form.get("notes") ?? "").trim();
     const trainingType = String(form.get("trainingType") ?? "online").trim();
+    const paidAmount = Number(form.get("paidAmount") ?? 0);
+    const remainingAmount = Number(form.get("remainingAmount") ?? 0);
+    const FLOOR_PRICES: Record<string, number> = { starter: 499, transform: 1350, elite: 2600 };
 
     if (name.length < 2) {
       return Response.json({ ok: false, error: "برجاء إدخال الاسم الكامل" }, { status: 400 });
@@ -40,7 +43,7 @@ export async function POST(req: Request) {
     if (!Number.isFinite(height) || height < 90 || height > 230) {
       return Response.json({ ok: false, error: "برجاء إدخال طول صحيح" }, { status: 400 });
     }
-    if (trainingType !== "floor" && !["starter", "transform", "elite"].includes(packageId)) {
+    if (!["starter", "transform", "elite"].includes(packageId)) {
       return Response.json({ ok: false, error: "برجاء اختيار الباقة" }, { status: 400 });
     }
     if (trainingType !== "floor" && !["instapay", "vodafone"].includes(paymentMethod)) {
@@ -54,6 +57,9 @@ export async function POST(req: Request) {
     if (trainingType === "floor" && (!inbodyFile || !frontPhoto || !sidePhoto || !backPhoto)) {
       return Response.json({ ok: false, error: "تسجيل Floor يتطلب صورة InBody و3 صور للجسم بوضوح" }, { status: 400 });
     }
+    const packagePrice = FLOOR_PRICES[packageId] ?? 0;
+    const floorPaid = trainingType === "floor" ? Math.min(packagePrice, Math.max(0, paidAmount)) : 0;
+    const floorRemaining = trainingType === "floor" ? Math.max(0, packagePrice - floorPaid) : 0;
 
     await db.insert(subscriptions).values({
       name,
@@ -72,6 +78,8 @@ export async function POST(req: Request) {
       backPhoto,
       notes: notes || null,
       trainingType,
+      paidAmount: floorPaid,
+      remainingAmount: floorRemaining,
     });
 
     return Response.json({

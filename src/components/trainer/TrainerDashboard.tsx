@@ -562,6 +562,12 @@ function ClientFileModal({
               )}
               <div className="mt-3 grid grid-cols-2 gap-2.5 text-[11px] sm:grid-cols-4">
                 <Field label="نوع التدريب" value={data.intake.trainingType === "online" ? "أونلاين" : "Floor داخل الجيم"} />
+                {data.intake.trainingType === "floor" && (
+                  <>
+                    <Field label="المدفوع في الجيم" value={`${data.intake.paidAmount ?? 0} ج.م`} />
+                    <Field label="المبلغ المتبقي" value={`${data.intake.remainingAmount ?? 0} ج.م`} />
+                  </>
+                )}
                 {data.intake.inbodyFile && (
                   <Field label="نتيجة InBody" value="مرفوعة" />
                 )}

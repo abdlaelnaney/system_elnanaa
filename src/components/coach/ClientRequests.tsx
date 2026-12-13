@@ -75,6 +75,7 @@ export default function ClientRequests({
             {subs.length} طلب اشتراك — اضغط «احسب وأنشئ خطة» لتعبئة الحاسبة ببيانات العميل مباشرة
           </p>
         </div>
+
       </div>
 
       {subs.length === 0 ? (
@@ -130,12 +131,25 @@ export default function ClientRequests({
                   </span>
                   <span className="flex items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-black text-bone/60">
                     <CreditCard size={11} className="text-gold-400" />
-                    {sub.paymentMethod === "instapay" ? "InstaPay" : "فودافون كاش"}
+                    {sub.trainingType === "floor"
+                      ? "الدفع داخل الجيم"
+                      : sub.paymentMethod === "instapay" ? "InstaPay" : "فودافون كاش"}
                   </span>
                   <span className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-bone/50">
                     {sub.goal}
                   </span>
                 </div>
+
+                {sub.trainingType === "floor" && (
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/[0.06] px-3 py-2 text-[10px] font-bold text-bone/60">
+                      دفع داخل الجيم: <span className="font-black text-emerald-300">{sub.paidAmount ?? 0} ج.م</span>
+                    </div>
+                    <div className="rounded-xl border border-amber-400/25 bg-amber-500/[0.06] px-3 py-2 text-[10px] font-bold text-bone/60">
+                      المتبقي: <span className="font-black text-amber-300">{sub.remainingAmount ?? 0} ج.م</span>
+                    </div>
+                  </div>
+                )}
 
                 {uploads.length > 0 && (
                   <div className="mt-3.5 flex flex-wrap gap-2 sm:gap-2.5">

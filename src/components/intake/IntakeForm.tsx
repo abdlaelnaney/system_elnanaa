@@ -45,6 +45,10 @@ export default function IntakeForm() {
   const [frontPhoto, setFrontPhoto] = useState<File | null>(null);
   const [sidePhoto, setSidePhoto] = useState<File | null>(null);
   const [backPhoto, setBackPhoto] = useState<File | null>(null);
+  const [floorPackageId, setFloorPackageId] = useState<"starter"|"transform"|"elite">("starter");
+  const [paidAmount, setPaidAmount] = useState("");
+  const floorPrice = floorPackageId === "starter" ? 499 : floorPackageId === "transform" ? 1350 : 2600;
+  const remainingAmount = Math.max(0, floorPrice - (Number(paidAmount) || 0));
 
   const step1Valid = name.length >= 2 && phone.length >= 8 && Number(age) >= 15 && Number(age) <= 100 && Number(height) >= 120 && Number(weight) >= 20;
   const step2Valid = Number(trainingDays) >= 1 && Number(trainingDays) <= 7;
@@ -79,6 +83,9 @@ export default function IntakeForm() {
           frontPhoto: frontPhotoData,
           sidePhoto: sidePhotoData,
           backPhoto: backPhotoData,
+          paidAmount,
+          remainingAmount,
+          floorPackageId,
         }),
       });
       const json = await res.json();
@@ -323,6 +330,28 @@ export default function IntakeForm() {
             {trainingType === "floor" && (
               <div className="space-y-3 rounded-2xl border border-gold-500/25 bg-gold-500/[0.05] p-4">
                 <p className="text-xs font-black text-gold-300">ملفات متدرب Floor الإلزامية</p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                  {([
+                    ["starter","باقة المتابعة الشهرية",499],
+                    ["transform","باقة المتابعة 3 شهور",1350],
+                    ["elite","باقة المتابعة 6 شهور",2600],
+                  ] as const).map(([key,label,price]) => (
+                    <button key={key} type="button" onClick={() => setFloorPackageId(key)}
+                      className={`rounded-xl border p-3 text-start text-[11px] font-black ${floorPackageId === key ? "border-gold-500 bg-gold-500/15 text-gold-300" : "border-white/10 text-bone/60"}`}>
+                      {label}<span className="mt-1 block">{price} ج.م</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <label>
+                    <span className="mb-1 block text-[10px] font-bold text-bone/50">دفعت فلوس كام</span>
+                    <input type="number" min={0} max={floorPrice} value={paidAmount} onChange={(e)=>setPaidAmount(e.target.value)} className="field text-center font-black" />
+                  </label>
+                  <label>
+                    <span className="mb-1 block text-[10px] font-bold text-bone/50">باقي فلوس كام</span>
+                    <input type="number" value={remainingAmount} readOnly className="field text-center font-black text-gold-300" />
+                  </label>
+                </div>
                 <label className="block">
                   <span className="mb-1.5 block text-[11px] font-bold text-bone/60">نتيجة InBody *</span>
                   <input type="file" accept="image/*,application/pdf" onChange={(e)=>setInbodyFile(e.target.files?.[0] ?? null)} className="field" />

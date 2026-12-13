@@ -33,6 +33,13 @@ export async function POST(req: Request) {
     const frontPhoto = typeof body.frontPhoto === "string" ? body.frontPhoto : null;
     const sidePhoto = typeof body.sidePhoto === "string" ? body.sidePhoto : null;
     const backPhoto = typeof body.backPhoto === "string" ? body.backPhoto : null;
+    const paidAmount = Number(body.paidAmount ?? 0);
+    const remainingAmount = Number(body.remainingAmount ?? 0);
+    const floorPackageId = String(body.floorPackageId ?? "starter");
+    const FLOOR_PRICES: Record<string, number> = { starter: 499, transform: 1350, elite: 2600 };
+    const floorPrice = FLOOR_PRICES[floorPackageId] ?? 499;
+    const floorPaid = trainingType === "floor" ? Math.min(floorPrice, Math.max(0, paidAmount)) : 0;
+    const floorRemaining = trainingType === "floor" ? Math.max(0, floorPrice - floorPaid) : 0;
 
     if (name.length < 2 || name.length > 100)
       return Response.json({ ok: false, error: "برجاء إدخال الاسم الكامل" }, { status: 400 });
@@ -89,6 +96,8 @@ export async function POST(req: Request) {
         frontPhoto,
         sidePhoto,
         backPhoto,
+        paidAmount: floorPaid,
+        remainingAmount: floorRemaining,
       })
       .returning();
 

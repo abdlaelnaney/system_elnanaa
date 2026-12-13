@@ -50,9 +50,13 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   front_photo text,
   side_photo text,
   back_photo text,
+  paid_amount double precision NOT NULL DEFAULT 0,
+  remaining_amount double precision NOT NULL DEFAULT 0,
   notes text,
   status text NOT NULL DEFAULT 'pending',
   training_type text NOT NULL DEFAULT 'online',
+  paid_amount double precision NOT NULL DEFAULT 0,
+  remaining_amount double precision NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS foods (
@@ -213,7 +217,11 @@ ALTER TABLE intakes ADD COLUMN IF NOT EXISTS inbody_file text;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS front_photo text;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS side_photo text;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS back_photo text;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS paid_amount double precision NOT NULL DEFAULT 0;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS remaining_amount double precision NOT NULL DEFAULT 0;
 ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS training_type text NOT NULL DEFAULT 'online';
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS paid_amount double precision NOT NULL DEFAULT 0;
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS remaining_amount double precision NOT NULL DEFAULT 0;
 ALTER TABLE exercises ADD COLUMN IF NOT EXISTS video_url text;
 ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS intake_id integer;
 `;
