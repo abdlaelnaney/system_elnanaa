@@ -47,8 +47,9 @@ async function getTransformations(): Promise<TransformationRow[]> {
 }
 
 export default async function HomePage() {
-  const [heroImage, transformationRows] = await Promise.all([
+  const [heroImage, aboutImage, transformationRows] = await Promise.all([
     withTimeout(getSetting("hero_image"), null),
+    withTimeout(getSetting("about_image"), null),
     withTimeout(getTransformations(), []),
   ]);
 
@@ -59,7 +60,7 @@ export default async function HomePage() {
         <Hero heroImage={heroImage ?? undefined} />
         <Marquee />
         <HowItWorks />
-        <About />
+        <About aboutImage={aboutImage ?? undefined} />
         <Transformations initial={transformationRows} />
         <Packages />
         <RecipesTeaser />

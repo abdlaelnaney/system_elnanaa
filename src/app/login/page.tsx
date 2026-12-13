@@ -110,7 +110,7 @@ export default function LoginPage() {
                 <div className="relative">
                   <Mail size={15} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-bone/35" />
                   <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-                    className="field pr-10 text-left" placeholder="abdlaelnaney62@gmail.com" dir="ltr" autoComplete="email" autoFocus />
+                    className="field pr-10 text-left" placeholder="البريد الإلكتروني" dir="ltr" autoComplete="email" autoFocus />
                 </div>
               </div>
               <div>

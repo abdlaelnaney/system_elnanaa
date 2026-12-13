@@ -52,6 +52,7 @@ async function toDataUrl(file: File): Promise<string> {
 export default function Registration() {
   const [packageId, setPackageId] = useState<string>("transform");
   const [paymentMethod, setPaymentMethod] = useState<string>("instapay");
+  const [trainingType, setTrainingType] = useState<"floor" | "online">("floor");
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -96,6 +97,14 @@ export default function Registration() {
 
     try {
       const data = new FormData(form);
+      data.set("trainingType", trainingType);
+      data.set("packageId", trainingType === "floor" ? "floor" : packageId);
+      data.set("paymentMethod", trainingType === "floor" ? "gym" : paymentMethod);
+      if (trainingType === "floor" && (!inbody || !photos.frontPhoto || !photos.sidePhoto || !photos.backPhoto)) {
+        setError("تسجيل Floor يتطلب صورة InBody و3 صور للجسم بوضوح");
+        setStatus("error");
+        return;
+      }
       if (inbody) data.set("inbody", await toDataUrl(inbody));
       for (const { key } of PHOTO_SLOTS) {
         const file = photos[key];
@@ -171,6 +180,22 @@ export default function Registration() {
           </p>
         </Reveal>
 
+        <div className="mx-auto mt-8 grid max-w-xl grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-coal-900/70 p-2">
+          {([
+            ["floor", "متدرب Floor داخل الجيم"],
+            ["online", "متدرب أونلاين"],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTrainingType(key)}
+              className={`rounded-xl px-3 py-3 text-xs font-black transition ${trainingType === key ? "bg-gold-500 text-coal-950" : "text-bone/55"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         <Reveal delay={0.15}>
           <form
             ref={formRef}
@@ -237,7 +262,7 @@ export default function Registration() {
                   </span>
                   <span className="min-w-0">
                     <span className="block text-[13px] font-extrabold break-words sm:text-sm">
-                      {inbody ? inbody.name : "ارفع تقرير InBody (اختياري)"}
+                      {inbody ? inbody.name : trainingType === "floor" ? "ارفع نتيجة InBody (إلزامي)" : "ارفع تقرير InBody (اختياري)"}
                     </span>
                     <span className="mt-1 block text-[10px] leading-5 text-bone/45 sm:text-[11px]">
                       صورة أو PDF — يساعد الكابتن على قراءة تكوين جسمك بدقة
@@ -304,11 +329,14 @@ export default function Registration() {
                 ))}
               </div>
               <p className="mt-3 text-[11px] leading-5 text-bone/40">
-                صور الجسم اختيارية لكنها مطلوبة لمتابعة دقيقة للتقدم — يتم ضغطها
-                تلقائياً ولا تُنشر في أي مكان.
+                {trainingType === "floor"
+                  ? "مطلوب رفع صورة InBody واضحة + 3 صور للجسم من 3 زوايا مختلفة قبل إرسال طلب Floor."
+                  : "صور الجسم اختيارية للأونلاين لكنها مطلوبة لمتابعة دقيقة للتقدم — يتم ضغطها تلقائياً ولا تُنشر في أي مكان."}
               </p>
             </fieldset>
 
+            {trainingType === "online" && (
+            <>
             {/* الباقة */}
             <fieldset>
               <legend className="mb-4 flex items-center gap-2.5 text-base font-black sm:mb-5 sm:gap-3 sm:text-lg">
@@ -406,6 +434,8 @@ export default function Registration() {
               </div>
               <input type="hidden" name="paymentMethod" value={paymentMethod} />
             </fieldset>
+            </>
+            )}
 
             {/* ملاحظات */}
             <div>

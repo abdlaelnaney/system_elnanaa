@@ -28,6 +28,11 @@ export async function POST(req: Request) {
     const neat = Number(body.neat ?? 0);
     const injuries = String(body.injuries ?? "").trim();
     const dietPreferences = String(body.dietPreferences ?? "").trim();
+    const trainingType = body.trainingType === "online" ? "online" : "floor";
+    const inbodyFile = typeof body.inbodyFile === "string" ? body.inbodyFile : null;
+    const frontPhoto = typeof body.frontPhoto === "string" ? body.frontPhoto : null;
+    const sidePhoto = typeof body.sidePhoto === "string" ? body.sidePhoto : null;
+    const backPhoto = typeof body.backPhoto === "string" ? body.backPhoto : null;
 
     if (name.length < 2 || name.length > 100)
       return Response.json({ ok: false, error: "برجاء إدخال الاسم الكامل" }, { status: 400 });
@@ -73,10 +78,17 @@ export async function POST(req: Request) {
         dietPreferences: dietPreferences || null,
         bmr: base.bmr,
         tdee: base.tdee,
-        targetCalories: adjustedTarget ?? base.tdee,
-        targetProtein: macros.protein,
-        targetCarbs: macros.carbs,
-        targetFats: macros.fats,
+        targetCalories: 0,
+        targetProtein: 0,
+        targetCarbs: 0,
+        targetFats: 0,
+        targetsConfirmed: false,
+        status: "new",
+        trainingType,
+        inbodyFile,
+        frontPhoto,
+        sidePhoto,
+        backPhoto,
       })
       .returning();
 

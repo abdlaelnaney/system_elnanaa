@@ -8,12 +8,15 @@ export const dynamic = "force-dynamic";
 
 /** مفتاح تخزين رابط صورة الواجهة داخل جدول settings */
 const HERO_KEY = "hero_image";
+const ABOUT_KEY = "about_image";
 
 /** قراءة صورة الواجهة الحالية المخصصة (للوحة المدرب) */
 export async function GET(req: Request) {
   if (!(await isCoachAuthorized(req))) return unauthorized();
   await ensureSchema();
-  const image = await getSetting(HERO_KEY);
+  const url = new URL(req.url);
+  const key = url.searchParams.get("section") === "about" ? ABOUT_KEY : HERO_KEY;
+  const image = await getSetting(key);
   return Response.json({ ok: true, data: { image, isCustom: Boolean(image) } });
 }
 
@@ -26,6 +29,7 @@ export async function POST(req: Request) {
   if (!(await isCoachAuthorized(req))) return unauthorized();
   try {
     const form = await req.formData();
+    const key = String(form.get("section") ?? "") === "about" ? ABOUT_KEY : HERO_KEY;
     const image = readDataUrlField(form.get("image"));
     if (!image) {
       return Response.json(
@@ -33,7 +37,7 @@ export async function POST(req: Request) {
         { status: 400 },
       );
     }
-    await setSetting(HERO_KEY, image);
+    await setSetting(key, image);
     return Response.json({
       ok: true,
       message: "تم حفظ صورة الواجهة في قاعدة البيانات — أصبحت ظاهرة لجميع الزوار الآن",
@@ -52,7 +56,9 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   if (!(await isCoachAuthorized(req))) return unauthorized();
   try {
-    await deleteSetting(HERO_KEY);
+    const url = new URL(req.url);
+    const key = url.searchParams.get("section") === "about" ? ABOUT_KEY : HERO_KEY;
+    await deleteSetting(key);
     return Response.json({
       ok: true,
       message: "تم استعادة الصورة الافتراضية لجميع الزوار",

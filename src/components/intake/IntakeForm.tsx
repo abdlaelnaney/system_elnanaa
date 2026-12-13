@@ -14,6 +14,7 @@ import {
   User,
 } from "lucide-react";
 import { useState } from "react";
+import { compressImage, readAsDataUrl } from "@/lib/image";
 
 const STEPS = [
   { title: "البيانات الأساسية", desc: "الاسم والهاتف والسن والقياسات" },
@@ -39,6 +40,11 @@ export default function IntakeForm() {
   const [neat, setNeat] = useState("30");
   const [injuries, setInjuries] = useState("");
   const [dietPreferences, setDietPreferences] = useState("");
+  const [trainingType, setTrainingType] = useState<"floor"|"online">("floor");
+  const [inbodyFile, setInbodyFile] = useState<File | null>(null);
+  const [frontPhoto, setFrontPhoto] = useState<File | null>(null);
+  const [sidePhoto, setSidePhoto] = useState<File | null>(null);
+  const [backPhoto, setBackPhoto] = useState<File | null>(null);
 
   const step1Valid = name.length >= 2 && phone.length >= 8 && Number(age) >= 15 && Number(age) <= 100 && Number(height) >= 120 && Number(weight) >= 20;
   const step2Valid = Number(trainingDays) >= 1 && Number(trainingDays) <= 7;
@@ -47,6 +53,19 @@ export default function IntakeForm() {
     setSending(true);
     setError("");
     try {
+      if (trainingType === "floor" && (!inbodyFile || !frontPhoto || !sidePhoto || !backPhoto)) {
+        setError("تسجيل Floor يتطلب صورة InBody و3 صور للجسم بوضوح");
+        setSending(false);
+        return;
+      }
+      async function fileData(file: File | null) {
+        if (!file) return null;
+        if (file.type === "application/pdf") return readAsDataUrl(file);
+        try { return await compressImage(file, 1100, 0.78); } catch { return readAsDataUrl(file); }
+      }
+      const [inbodyFileData, frontPhotoData, sidePhotoData, backPhotoData] = await Promise.all([
+        fileData(inbodyFile), fileData(frontPhoto), fileData(sidePhoto), fileData(backPhoto),
+      ]);
       const res = await fetch("/api/intakes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -55,6 +74,11 @@ export default function IntakeForm() {
           height: Number(height), weight: Number(weight),
           goal, trainingDays: Number(trainingDays), activityLevel,
           neat: Number(neat) || 0, injuries, dietPreferences,
+          trainingType,
+          inbodyFile: inbodyFileData,
+          frontPhoto: frontPhotoData,
+          sidePhoto: sidePhotoData,
+          backPhoto: backPhotoData,
         }),
       });
       const json = await res.json();
@@ -157,6 +181,20 @@ export default function IntakeForm() {
                     <button key={g} type="button" onClick={() => setGender(g)}
                       className={`rounded-xl border py-3 text-sm font-bold transition ${gender === g ? "border-gold-500 bg-gold-500/15 text-gold-300" : "border-white/10 text-bone/55"}`}>
                       {g === "male" ? "ذكر" : "أنثى"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-[11px] font-bold text-bone/60">نوع المتابعة *</label>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {([
+                    ["floor","Floor داخل الجيم"],
+                    ["online","أونلاين"],
+                  ] as const).map(([key,label]) => (
+                    <button key={key} type="button" onClick={() => setTrainingType(key)}
+                      className={`rounded-xl border py-3 text-sm font-black transition ${trainingType === key ? "border-gold-500 bg-gold-500/15 text-gold-300" : "border-white/10 text-bone/55"}`}>
+                      {label}
                     </button>
                   ))}
                 </div>
@@ -281,6 +319,26 @@ export default function IntakeForm() {
                 className="field resize-none"
                 placeholder="مثال: أكل نباتي جزئياً — لا أكل مأكولات بحرية — أحب الفول والفراخ…" />
             </div>
+
+            {trainingType === "floor" && (
+              <div className="space-y-3 rounded-2xl border border-gold-500/25 bg-gold-500/[0.05] p-4">
+                <p className="text-xs font-black text-gold-300">ملفات متدرب Floor الإلزامية</p>
+                <label className="block">
+                  <span className="mb-1.5 block text-[11px] font-bold text-bone/60">نتيجة InBody *</span>
+                  <input type="file" accept="image/*,application/pdf" onChange={(e)=>setInbodyFile(e.target.files?.[0] ?? null)} className="field" />
+                </label>
+                {([
+                  ["frontPhoto","صورة أمامية",frontPhoto,setFrontPhoto],
+                  ["sidePhoto","صورة جانبية",sidePhoto,setSidePhoto],
+                  ["backPhoto","صورة خلفية",backPhoto,setBackPhoto],
+                ] as const).map(([key,label,file,setFile]) => (
+                  <label key={key} className="block">
+                    <span className="mb-1.5 block text-[11px] font-bold text-bone/60">{label} *</span>
+                    <input type="file" accept="image/*" onChange={(e)=>setFile(e.target.files?.[0] ?? null)} className="field" />
+                  </label>
+                ))}
+              </div>
+            )}
 
             {/* ملخص */}
             <div className="rounded-2xl border border-gold-500/25 bg-gold-500/[0.05] p-5">

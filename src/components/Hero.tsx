@@ -26,7 +26,7 @@ export default function Hero({ heroImage }: { heroImage?: string }) {
         <motion.img
           key={`${src.length}-${src.slice(0, 52)}`}
           src={src}
-          alt="— Elnanaa"
+          alt=""
           className="h-full w-full object-cover object-center"
           initial={false}
           animate={{ scale: 1, opacity: 1 }}
@@ -58,7 +58,7 @@ export default function Hero({ heroImage }: { heroImage?: string }) {
         >
           <ShieldCheck size={14} className="shrink-0 sm:hidden" />
           <ShieldCheck size={15} className="hidden shrink-0 sm:block" />
-          <span>مدرب شخصي معتمد من TASS — متابعة أونلاين يومية</span>
+          <span>مدرب شخصي معتمد — متابعة أونلاين وتدريب Floor داخل الجيم</span>
         </motion.div>
 
         <h1 className="text-shadow-soft max-w-4xl text-[2.15rem] font-black leading-[1.15] min-[400px]:text-4xl sm:text-5xl sm:leading-[1.12] lg:text-6xl xl:text-[5.2rem]">

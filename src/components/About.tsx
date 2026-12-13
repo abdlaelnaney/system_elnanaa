@@ -6,8 +6,8 @@ import Reveal from "./Reveal";
 const CREDENTIALS = [
   {
     icon: Award,
-    title: "معتمد من TASS",
-    desc: "كورس TASS في التدريب الشخصي والتغذية الرياضية",
+    title: "معتمد",
+    desc: "اعتماد في التدريب الشخصي والتغذية الرياضية",
   },
   {
     icon: Dumbbell,
@@ -26,7 +26,7 @@ const CREDENTIALS = [
   },
 ];
 
-export default function About() {
+export default function About({ aboutImage }: { aboutImage?: string }) {
   return (
     <section id="about" className="relative overflow-hidden py-20 sm:py-24 lg:py-36">
       <div className="pointer-events-none absolute -left-24 top-1/2 -translate-y-1/2 select-none text-[8rem] font-black leading-none text-outline-faint sm:text-[12rem] lg:text-[16rem] xl:text-[22rem]">
@@ -39,23 +39,23 @@ export default function About() {
           <div className="absolute -inset-4 rounded-[2.5rem] bg-gradient-to-tr from-gold-500/25 via-transparent to-gold-500/10 blur-2xl" />
           <div className="relative overflow-hidden rounded-[2rem] border border-white/10">
             <img
-              src="/images/coach-about.jpg"
+              src={aboutImage || "/images/coach-about.jpg"}
               alt="الكابتن عبد الله النعناع أثناء إعداد خطة تدريب"
               className="aspect-[4/5] w-full object-cover transition-transform duration-700 hover:scale-105"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-coal-950/70 via-transparent to-transparent" />
             <div className="glass absolute right-3 bottom-3 left-3 flex items-center justify-between gap-1 rounded-2xl px-3 py-3 sm:right-5 sm:bottom-5 sm:left-5 sm:gap-2 sm:px-6 sm:py-4">
               <div className="min-w-0 flex-1 text-center">
-                <div className="text-base font-black text-gold-300 sm:text-lg">+50</div>
+                <div className="text-base font-black text-gold-300 sm:text-lg">عملاء كتير</div>
                 <div className="text-[10px] leading-4 font-semibold text-bone/60 sm:text-xs">
-                  قصة نجاح موثّقة
+                  قصص نجاح موثّقة
                 </div>
               </div>
               <div className="h-8 w-px shrink-0 bg-white/15 sm:h-10" />
               <div className="min-w-0 flex-1 text-center">
-                <div className="text-base font-black text-gold-300 sm:text-lg">TASS</div>
+                <div className="text-base font-black text-gold-300 sm:text-lg">معتمد</div>
                 <div className="text-[10px] leading-4 font-semibold text-bone/60 sm:text-xs">
-                  كورس معتمد
+                  تدريب وتغذية رياضية
                 </div>
               </div>
               <div className="h-8 w-px shrink-0 bg-white/15 sm:h-10" />
@@ -84,8 +84,8 @@ export default function About() {
 
           <Reveal delay={0.12}>
             <p className="mt-6 text-sm leading-8 text-bone/70 sm:mt-7 sm:text-base sm:leading-9 lg:text-lg">
-              مدرب شخصي وأخصائي تغذية رياضية معتمد من TASS، ساعد أكثر من 50
-              عميل على الوصول لأفضل نسخة من أجسامهم خلال سنتين من العمل
+              مدرب شخصي وأخصائي تغذية رياضية معتمد، ساعد عملاء كتير
+              على الوصول لأفضل نسخة من أجسامهم خلال سنتين من العمل
               والمتابعة. يؤمن &quot;النعناع&quot; أن التحول الحقيقي لا
               يأتي من تمارين عشوائية، بل من{" "}
               <span className="font-bold text-gold-300">

@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   back_photo text,
   notes text,
   status text NOT NULL DEFAULT 'pending',
+  training_type text NOT NULL DEFAULT 'online',
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS foods (
@@ -74,6 +75,7 @@ CREATE TABLE IF NOT EXISTS exercises (
   name text NOT NULL,
   muscle_group text NOT NULL,
   is_custom boolean NOT NULL DEFAULT false,
+  video_url text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS transformations (
@@ -136,6 +138,12 @@ CREATE TABLE IF NOT EXISTS intakes (
   target_carbs double precision NOT NULL,
   target_fats double precision NOT NULL,
   status text NOT NULL DEFAULT 'new',
+  targets_confirmed boolean NOT NULL DEFAULT false,
+  training_type text NOT NULL DEFAULT 'floor',
+  inbody_file text,
+  front_photo text,
+  side_photo text,
+  back_photo text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS checkins (
@@ -200,6 +208,13 @@ ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS notes text;
 ALTER TABLE calculations ADD COLUMN IF NOT EXISTS resolved boolean NOT NULL DEFAULT false;
 ALTER TABLE diet_plans ADD COLUMN IF NOT EXISTS intake_id integer;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS targets_confirmed boolean NOT NULL DEFAULT false;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS training_type text NOT NULL DEFAULT 'floor';
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS inbody_file text;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS front_photo text;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS side_photo text;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS back_photo text;
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS training_type text NOT NULL DEFAULT 'online';
+ALTER TABLE exercises ADD COLUMN IF NOT EXISTS video_url text;
 ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS intake_id integer;
 `;
 

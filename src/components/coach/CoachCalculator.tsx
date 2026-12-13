@@ -162,6 +162,24 @@ export default function CoachCalculator({
     setMFats(String(split.fats));
   }
 
+  function updateMacro(kind: "protein" | "carbs" | "fats", value: string) {
+    if (kind === "protein") {
+      setMProtein(value);
+      const protein = Number(value) || 0;
+      const fats = Number(mFats) || 0;
+      const carbs = Math.max(0, (targetKcal - protein * 4 - fats * 9) / 4);
+      setMCarbs(String(Math.round(carbs * 10) / 10));
+    } else if (kind === "fats") {
+      setMFats(value);
+      const protein = Number(mProtein) || 0;
+      const fats = Number(value) || 0;
+      const carbs = Math.max(0, (targetKcal - protein * 4 - fats * 9) / 4);
+      setMCarbs(String(Math.round(carbs * 10) / 10));
+    } else {
+      setMCarbs(value);
+    }
+  }
+
   async function calculate(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -505,7 +523,11 @@ export default function CoachCalculator({
                           min={0}
                           step={1}
                           value={val as string}
-                          onChange={(e) => (set as (v: string) => void)(e.target.value)}
+                          onChange={(e) => {
+                            if (label === "البروتين (جم)") updateMacro("protein", e.target.value);
+                            else if (label === "الدهون (جم)") updateMacro("fats", e.target.value);
+                            else updateMacro("carbs", e.target.value);
+                          }}
                           className="field text-center tabular-nums"
                         />
                       </div>

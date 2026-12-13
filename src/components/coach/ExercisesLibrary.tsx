@@ -2,7 +2,7 @@
 
 import type { ExerciseRow } from "@/db/schema";
 import { MUSCLE_GROUPS } from "@/lib/plans";
-import { Dumbbell, Loader2, Plus, Search, Trash2, X } from "lucide-react";
+import { Dumbbell, Loader2, Pencil, Plus, Search, Trash2, Video, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { CoachBadge, EmptyState, LoadingGrid, Modal } from "./ui";
 
@@ -23,7 +23,9 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("الكل");
   const [modalOpen, setModalOpen] = useState(false);
-  const [form, setForm] = useState({ name: "", muscleGroup: "صدر" });
+  const [form, setForm] = useState({ name: "", muscleGroup: "صدر", videoUrl: "" });
+  const [editingVideo, setEditingVideo] = useState<ExerciseRow | null>(null);
+  const [videoValue, setVideoValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -68,7 +70,7 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
         return;
       }
       setModalOpen(false);
-      setForm({ name: "", muscleGroup: form.muscleGroup });
+      setForm({ name: "", muscleGroup: form.muscleGroup, videoUrl: "" });
       await load();
     } catch {
       setError("تعذّر الاتصال بالخادم");
@@ -164,7 +166,25 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
                   </span>
                   {exercise.isCustom && <CoachBadge tone="green">مخصص</CoachBadge>}
                 </span>
+                {exercise.videoUrl && (
+                  <video
+                    src={exercise.videoUrl}
+                    controls
+                    preload="metadata"
+                    className="mt-2 aspect-video w-full rounded-xl border border-white/10 bg-black"
+                  />
+                )}
               </span>
+              <button
+                onClick={() => {
+                  setEditingVideo(exercise);
+                  setVideoValue(exercise.videoUrl ?? "");
+                }}
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-bone/40 transition hover:border-gold-500/50 hover:text-gold-300"
+                aria-label="تعديل فيديو التمرين"
+              >
+                <Video size={13} />
+              </button>
               <button
                 onClick={() => remove(exercise)}
                 className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 text-bone/40 opacity-0 transition group-hover:opacity-100 hover:border-red-400/50 hover:text-red-300"
@@ -215,6 +235,17 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
               ))}
             </div>
           </div>
+          <div>
+            <label className="mb-1.5 block text-[11px] font-bold text-bone/60">رابط فيديو التمرين المحلي (اختياري)</label>
+            <input
+              type="url"
+              value={form.videoUrl}
+              onChange={(e) => setForm({ ...form, videoUrl: e.target.value })}
+              className="field"
+              placeholder="/videos/exercise.mp4"
+              dir="ltr"
+            />
+          </div>
           {error && (
             <div className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2 text-[11px] font-bold text-red-200">
               {error}
@@ -239,6 +270,50 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
             </button>
           </div>
         </form>
+      </Modal>
+      <Modal
+        open={Boolean(editingVideo)}
+        onClose={() => setEditingVideo(null)}
+        title="تعديل فيديو التمرين"
+        subtitle={editingVideo?.name ?? ""}
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="mb-1.5 block text-[11px] font-bold text-bone/60">رابط/مسار فيديو داخلي</label>
+            <input
+              type="text"
+              value={videoValue}
+              onChange={(e) => setVideoValue(e.target.value)}
+              className="field"
+              placeholder="/videos/barbell-squat.mp4"
+              dir="ltr"
+            />
+            <p className="mt-1.5 text-[10px] leading-5 text-bone/40">يُشغّل الفيديو داخل مشغل النظام ولا يستخدم YouTube.</p>
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              if (!editingVideo) return;
+              setBusy(true);
+              try {
+                await fetch(`/api/exercises/${editingVideo.id}`, {
+                  method: "PATCH",
+                  headers: { ...headers, "Content-Type": "application/json" },
+                  body: JSON.stringify({ videoUrl: videoValue }),
+                });
+                setEditingVideo(null);
+                await load();
+              } finally {
+                setBusy(false);
+              }
+            }}
+            disabled={busy}
+            className="btn-shine flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-l from-gold-300 to-gold-600 py-3 text-sm font-black text-coal-950"
+          >
+            {busy ? <Loader2 size={15} className="animate-spin" /> : <Video size={15} />}
+            حفظ الفيديو
+          </button>
+        </div>
       </Modal>
     </div>
   );

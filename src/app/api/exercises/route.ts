@@ -29,6 +29,7 @@ export async function POST(req: Request) {
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const name = String(body.name ?? "").trim();
     const muscleGroup = String(body.muscleGroup ?? "").trim();
+    const videoUrl = String(body.videoUrl ?? "").trim();
 
     if (name.length < 2 || name.length > 80) {
       return Response.json({ ok: false, error: "برجاء إدخال اسم التمرين" }, { status: 400 });
@@ -39,7 +40,7 @@ export async function POST(req: Request) {
 
     const [row] = await db
       .insert(exercises)
-      .values({ name, muscleGroup, isCustom: true })
+      .values({ name, muscleGroup, isCustom: true, videoUrl: videoUrl || null })
       .returning();
     return Response.json({ ok: true, data: row });
   } catch (error) {

@@ -6,6 +6,7 @@ import {
   FOOD_SEED,
   FOOD_SEED_EXTRA,
   RECIPE_SEED,
+  EXTRA_RECIPE_SEED,
   TRANSFORMATION_SEED,
 } from "@/lib/seed-data";
 import { sql } from "drizzle-orm";
@@ -64,22 +65,27 @@ async function doSeed() {
   }
 
   // كتاب الوصفات — أولية عند الجدول فارغ
-  if ((await count(recipes)) === 0) {
-    await db.insert(recipes).values(
-      RECIPE_SEED.map((r) => ({
-        name: r.name,
-        nameEn: r.nameEn ?? null,
-        category: r.category,
-        ingredients: r.ingredients,
-        steps: r.steps,
-        calories: r.calories,
-        protein: r.protein,
-        carbs: r.carbs,
-        fats: r.fats,
-        fiber: r.fiber ?? 0,
-        image: r.image ?? null,
-      })),
-    );
+  const existingRecipeNames = new Set(
+    (await db.select({ name: recipes.name }).from(recipes)).map((r) => r.name),
+  );
+  const recipeSeeds = [...RECIPE_SEED, ...EXTRA_RECIPE_SEED];
+  const missingRecipes = recipeSeeds
+    .filter((r) => !existingRecipeNames.has(r.name))
+    .map((r) => ({
+      name: r.name,
+      nameEn: r.nameEn ?? null,
+      category: r.category,
+      ingredients: r.ingredients,
+      steps: r.steps,
+      calories: r.calories,
+      protein: r.protein,
+      carbs: r.carbs,
+      fats: r.fats,
+      fiber: r.fiber ?? 0,
+      image: r.image ?? null,
+    }));
+  if (missingRecipes.length > 0) {
+    await db.insert(recipes).values(missingRecipes);
   }
 }
 

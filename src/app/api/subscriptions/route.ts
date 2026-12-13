@@ -23,6 +23,7 @@ export async function POST(req: Request) {
     const paymentMethod = String(form.get("paymentMethod") ?? "").trim();
     const paymentReference = String(form.get("paymentReference") ?? "").trim();
     const notes = String(form.get("notes") ?? "").trim();
+    const trainingType = String(form.get("trainingType") ?? "online").trim();
 
     if (name.length < 2) {
       return Response.json({ ok: false, error: "برجاء إدخال الاسم الكامل" }, { status: 400 });
@@ -39,10 +40,10 @@ export async function POST(req: Request) {
     if (!Number.isFinite(height) || height < 90 || height > 230) {
       return Response.json({ ok: false, error: "برجاء إدخال طول صحيح" }, { status: 400 });
     }
-    if (!["starter", "transform", "elite"].includes(packageId)) {
+    if (trainingType !== "floor" && !["starter", "transform", "elite"].includes(packageId)) {
       return Response.json({ ok: false, error: "برجاء اختيار الباقة" }, { status: 400 });
     }
-    if (!["instapay", "vodafone"].includes(paymentMethod)) {
+    if (trainingType !== "floor" && !["instapay", "vodafone"].includes(paymentMethod)) {
       return Response.json({ ok: false, error: "برجاء اختيار وسيلة الدفع" }, { status: 400 });
     }
 
@@ -50,6 +51,9 @@ export async function POST(req: Request) {
     const frontPhoto = readDataUrlField(form.get("frontPhoto"));
     const sidePhoto = readDataUrlField(form.get("sidePhoto"));
     const backPhoto = readDataUrlField(form.get("backPhoto"));
+    if (trainingType === "floor" && (!inbodyFile || !frontPhoto || !sidePhoto || !backPhoto)) {
+      return Response.json({ ok: false, error: "تسجيل Floor يتطلب صورة InBody و3 صور للجسم بوضوح" }, { status: 400 });
+    }
 
     await db.insert(subscriptions).values({
       name,
@@ -67,6 +71,7 @@ export async function POST(req: Request) {
       sidePhoto,
       backPhoto,
       notes: notes || null,
+      trainingType,
     });
 
     return Response.json({

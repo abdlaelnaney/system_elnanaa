@@ -2,6 +2,7 @@
 
 import type { CheckinRow, IntakeRow } from "@/db/schema";
 import { INTAKE_GOAL_LABELS, type IntakeGoal } from "@/lib/calories";
+import { resolveUpload } from "@/lib/plans";
 import {
   ArrowLeft,
   ArrowRight,
@@ -432,6 +433,20 @@ function ClientFileModal({
     });
   }, [data]);
 
+  function updateTarget(key: "cal" | "pro" | "carb" | "fat", value: string) {
+    setTargets((current) => {
+      const next = { ...current, [key]: value };
+      if (key === "cal" || key === "pro" || key === "fat") {
+        const cal = Number(next.cal) || 0;
+        const pro = Number(next.pro) || 0;
+        const fat = Number(next.fat) || 0;
+        const carbs = Math.max(0, (cal - pro * 4 - fat * 9) / 4);
+        next.carb = String(Math.round(carbs * 10) / 10);
+      }
+      return next;
+    });
+  }
+
   /** حفظ الأهداف وتفعيل الاشتراك — يفتح مكتبي الأكل والوصفات للعميل فوراً */
   async function saveTargets(activate: boolean) {
     const cal = Number(targets.cal), pro = Number(targets.pro);
@@ -545,6 +560,34 @@ function ClientFileModal({
                   <span className="font-black text-gold-300">التفضيلات:</span> {data.intake.dietPreferences}
                 </p>
               )}
+              <div className="mt-3 grid grid-cols-2 gap-2.5 text-[11px] sm:grid-cols-4">
+                <Field label="نوع التدريب" value={data.intake.trainingType === "online" ? "أونلاين" : "Floor داخل الجيم"} />
+                {data.intake.inbodyFile && (
+                  <Field label="نتيجة InBody" value="مرفوعة" />
+                )}
+                {(["frontPhoto","sidePhoto","backPhoto"] as const).map((key, i) => (
+                  <Field key={key} label={["صورة أمامية","صورة جانبية","صورة خلفية"][i]} value={data.intake[key] ? "مرفوعة" : "غير مرفوعة"} />
+                ))}
+              </div>
+              {(data.intake.inbodyFile || data.intake.frontPhoto || data.intake.sidePhoto || data.intake.backPhoto) && (
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {([
+                    ["inbodyFile","InBody"],
+                    ["frontPhoto","أمامية"],
+                    ["sidePhoto","جانبية"],
+                    ["backPhoto","خلفية"],
+                  ] as const).map(([key,label]) => data.intake[key] ? (
+                    <a key={key} href={resolveUpload(data.intake[key]!)} target="_blank" rel="noreferrer"
+                      className="overflow-hidden rounded-xl border border-white/10">
+                      {data.intake[key]!.startsWith("data:image") ? (
+                        <img src={resolveUpload(data.intake[key]!)} alt={label} className="aspect-square w-full object-cover" />
+                      ) : (
+                        <div className="grid aspect-square place-items-center text-[10px] font-black text-gold-300">{label}</div>
+                      )}
+                    </a>
+                  ) : null)}
+                </div>
+              )}
             </div>
 
             {/* الحسابات */}
@@ -578,7 +621,7 @@ function ClientFileModal({
                     <label className="mb-1 block text-center text-[10px] font-bold text-bone/45">{label}</label>
                     <input
                       type="number" min={0} value={targets[key]}
-                      onChange={(e) => setTargets((t) => ({ ...t, [key]: e.target.value }))}
+                      onChange={(e) => updateTarget(key, e.target.value)}
                       className="field text-center font-black tabular-nums"
                       placeholder={ph}
                     />
@@ -944,7 +987,7 @@ export function TrainerGate({ onSuccess }: { onSuccess: (pin: string) => void })
         <div className="relative mt-7">
           <Mail size={15} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-bone/35" />
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
-            className="field pr-10 text-left" placeholder="البريد الإلكتروني" dir="ltr" autoComplete="email" autoFocus />
+          className="field pr-10 text-left" placeholder="البريد الإلكتروني" dir="ltr" autoComplete="email" autoFocus />
         </div>
         <input type="password" value={value} onChange={(e) => setValue(e.target.value)}
           className="field mt-3 text-center text-lg tracking-[0.2em]" placeholder="كلمة المرور" dir="ltr" required autoComplete="current-password" />

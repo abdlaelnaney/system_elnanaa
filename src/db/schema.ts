@@ -61,6 +61,7 @@ export const subscriptions = pgTable("subscriptions", {
   backPhoto: text("back_photo"),
   notes: text("notes"),
   status: text("status").notNull().default("pending"),
+  trainingType: text("training_type").notNull().default("online"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -110,6 +111,11 @@ export const intakes = pgTable("intakes", {
   status: text("status").notNull().default("new"), // new | reviewing | active | paused
   /** هل حدّد المدرب الأهداف (سعرات + ماكروز) فعلاً؟ شرط فتح المكتبات للعميل */
   targetsConfirmed: boolean("targets_confirmed").notNull().default(false),
+  trainingType: text("training_type").notNull().default("floor"),
+  inbodyFile: text("inbody_file"),
+  frontPhoto: text("front_photo"),
+  sidePhoto: text("side_photo"),
+  backPhoto: text("back_photo"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -173,6 +179,7 @@ export const exercises = pgTable("exercises", {
   name: text("name").notNull(),
   muscleGroup: text("muscle_group").notNull(),
   isCustom: boolean("is_custom").notNull().default(false),
+  videoUrl: text("video_url"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

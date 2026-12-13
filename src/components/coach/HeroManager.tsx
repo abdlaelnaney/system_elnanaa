@@ -19,6 +19,9 @@ export default function HeroManager({ headers }: { headers: Record<string, strin
   const [processing, setProcessing] = useState(false);
   const [loading, setLoading] = useState(true);
   const inputRef = useRef<HTMLInputElement>(null);
+  const aboutInputRef = useRef<HTMLInputElement>(null);
+  const [aboutCurrent, setAboutCurrent] = useState("/images/coach-about.jpg");
+  const [aboutCustom, setAboutCustom] = useState(false);
 
   const loadCurrent = useCallback(async () => {
     try {
@@ -30,6 +33,12 @@ export default function HeroManager({ headers }: { headers: Record<string, strin
       } else {
         setCurrent(DEFAULT_HERO);
         setIsCustom(false);
+      }
+      const aboutRes = await fetch("/api/coach/hero-image?section=about", { headers, cache: "no-store" });
+      const aboutJson = await aboutRes.json().catch(() => null);
+      if (aboutJson?.ok && aboutJson.data?.image) {
+        setAboutCurrent(aboutJson.data.image);
+        setAboutCustom(true);
       }
     } catch {
       setCurrent(DEFAULT_HERO);
@@ -101,6 +110,55 @@ export default function HeroManager({ headers }: { headers: Record<string, strin
     } catch {
       setNoticeTone("red");
       setNotice("تعذّر الاتصال بالخادم");
+    } finally {
+      setProcessing(false);
+    }
+  }
+
+  async function handleAboutFile(file: File | null) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setNoticeTone("red");
+      setNotice("برجاء اختيار صورة صالحة لقسم التعريف");
+      return;
+    }
+    setProcessing(true);
+    setNotice("");
+    try {
+      const dataUrl = await compressImage(file, 1600, 0.78);
+      const form = new FormData();
+      form.set("image", dataUrl);
+      form.set("section", "about");
+      const res = await fetch("/api/coach/hero-image", { method: "POST", headers, body: form });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) throw new Error(json?.error || "تعذّر حفظ الصورة");
+      setAboutCurrent(dataUrl);
+      setAboutCustom(true);
+      setNoticeTone("gold");
+      setNotice("تم حفظ صورة قسم التعريف وإظهارها في الصفحة الرئيسية");
+    } catch (error) {
+      setNoticeTone("red");
+      setNotice(error instanceof Error ? error.message : "تعذّر حفظ صورة التعريف");
+    } finally {
+      setProcessing(false);
+      if (aboutInputRef.current) aboutInputRef.current.value = "";
+    }
+  }
+
+  async function resetAboutDefault() {
+    setProcessing(true);
+    setNotice("");
+    try {
+      const res = await fetch("/api/coach/hero-image?section=about", { method: "DELETE", headers });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) throw new Error(json?.error || "تعذّر الاستعادة");
+      setAboutCurrent("/images/coach-about.jpg");
+      setAboutCustom(false);
+      setNotice("تم استعادة صورة التعريف الافتراضية");
+      setNoticeTone("gold");
+    } catch (error) {
+      setNoticeTone("red");
+      setNotice(error instanceof Error ? error.message : "تعذّر الاستعادة");
     } finally {
       setProcessing(false);
     }
@@ -198,6 +256,39 @@ export default function HeroManager({ headers }: { headers: Record<string, strin
             </li>
           ))}
         </ul>
+      </div>
+
+      <div className="mt-5 rounded-[1.75rem] border border-white/10 bg-coal-900/70 p-7">
+        <h2 className="text-sm font-black sm:text-base">صورة قسم «تعرّف على الكابتن عبد الله»</h2>
+        <p className="mt-1 text-[11px] leading-5 text-bone/45">تحافظ على نسبة 4:5 وتظهر بوضوح في الصفحة الرئيسية.</p>
+        <div className="mt-5 overflow-hidden rounded-3xl border border-white/10">
+          <img src={aboutCurrent} alt="صورة التعريف بالكابتن" className="mx-auto aspect-[4/5] w-full max-w-sm object-cover" />
+        </div>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <button
+            onClick={() => aboutInputRef.current?.click()}
+            disabled={processing || loading}
+            className="btn-shine inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-l from-gold-300 to-gold-600 px-7 py-3.5 text-sm font-black text-coal-950 sm:flex-none"
+          >
+            <Upload size={16} /> رفع صورة التعريف
+          </button>
+          {aboutCustom && (
+            <button
+              onClick={resetAboutDefault}
+              disabled={processing}
+              className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-7 py-3.5 text-sm font-black text-bone/60"
+            >
+              <RotateCcw size={15} /> استعادة الافتراضية
+            </button>
+          )}
+          <input
+            ref={aboutInputRef}
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            onChange={(e) => handleAboutFile(e.target.files?.[0] ?? null)}
+          />
+        </div>
       </div>
     </div>
   );
