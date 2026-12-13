@@ -857,8 +857,8 @@ function Frame({
         <div className="flex items-center gap-3 px-4 py-3.5 sm:px-5 lg:py-6">
           <LogoMark size={40} />
           <div className="leading-tight">
-            <div className="text-[11px] font-black leading-5 sm:text-[13px]">لوحة الكابتن عبد الله</div>
-            <div className="mt-1 text-[9px] font-bold tracking-[0.3em] text-gold-400">TRAINER DASHBOARD</div>
+            <div className="text-sm font-black tracking-[0.12em] text-bone">ELNANAA</div>
+            <div className="mt-1 text-[9px] font-bold tracking-[0.3em] text-gold-400">COACHING</div>
           </div>
         </div>
 

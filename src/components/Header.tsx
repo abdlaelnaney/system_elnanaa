@@ -60,7 +60,7 @@ export default function Header() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:h-20 sm:px-6 lg:px-8">
         <Link href="#home" className="group flex min-w-0 items-center gap-2 sm:gap-3">
           <LogoMark size={40} />
-          <span className="leading-none">
+          <span className="shrink-0 leading-none" aria-label="ELNANAA Coaching">
             <span className="block whitespace-nowrap text-sm font-black tracking-[0.12em] text-bone min-[400px]:text-lg min-[400px]:tracking-[0.18em]">
               ELNANAA
             </span>
