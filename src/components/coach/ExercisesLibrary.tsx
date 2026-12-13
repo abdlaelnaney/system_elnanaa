@@ -3,6 +3,7 @@
 import type { ExerciseRow } from "@/db/schema";
 import { MUSCLE_GROUPS } from "@/lib/plans";
 import { Dumbbell, Loader2, Pencil, Plus, Search, Trash2, Video, X } from "lucide-react";
+import { getEmbedUrl, parseVideoUrl } from "@/lib/video";
 import { useEffect, useMemo, useState } from "react";
 import { CoachBadge, EmptyState, LoadingGrid, Modal } from "./ui";
 
@@ -279,13 +280,24 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
         wide
       >
         {playingVideo?.videoUrl ? (
-          <video
-            src={playingVideo.videoUrl}
-            controls
-            playsInline
-            autoPlay
-            className="aspect-video w-full rounded-2xl bg-black object-contain"
-          />
+          (() => {
+            const source = parseVideoUrl(playingVideo.videoUrl);
+            return source.type === "youtube" ? (
+              <iframe
+                src={getEmbedUrl(source.videoId)}
+                title={playingVideo.name}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                allowFullScreen
+                className="aspect-video w-full rounded-2xl border border-white/10 bg-black"
+              />
+            ) : source.type === "direct" ? (
+              <video src={source.url} controls playsInline autoPlay className="aspect-video w-full rounded-2xl bg-black object-contain" />
+            ) : (
+              <div className="grid min-h-52 place-items-center rounded-2xl border border-dashed border-white/15 px-6 text-center text-sm font-bold text-bone/50">
+                رابط الفيديو غير مدعوم. استخدم YouTube أو رابط MP4/WebM أو مساراً داخلياً.
+              </div>
+            );
+          })()
         ) : (
           <div className="grid min-h-52 place-items-center rounded-2xl border border-dashed border-white/15 bg-white/[0.02] px-6 text-center text-sm font-bold leading-7 text-bone/50">
             لم يُعيّن فيديو لهذا التمرين بعد.
@@ -302,7 +314,7 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
       >
         <div className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-[11px] font-bold text-bone/60">رابط/مسار فيديو داخلي</label>
+            <label className="mb-1.5 block text-[11px] font-bold text-bone/60">رابط فيديو التمرين (YouTube / Shorts أو رابط مباشر MP4)</label>
             <input
               type="text"
               value={videoValue}
@@ -312,9 +324,16 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
               dir="ltr"
             />
             <p className="mt-1.5 text-[10px] leading-5 text-bone/40">يُشغّل الفيديو داخل مشغل النظام ولا يستخدم YouTube.</p>
-            {videoValue && (
-              <video src={videoValue} controls playsInline preload="metadata" className="mt-3 aspect-video w-full rounded-xl bg-black object-contain" />
-            )}
+            {videoValue && (() => {
+              const source = parseVideoUrl(videoValue);
+              return source.type === "youtube" ? (
+                <iframe src={getEmbedUrl(source.videoId)} title="معاينة فيديو التمرين" allow="autoplay; fullscreen" allowFullScreen className="mt-3 aspect-video w-full rounded-xl border border-white/10 bg-black" />
+              ) : source.type === "direct" ? (
+                <video src={source.url} controls playsInline preload="metadata" className="mt-3 aspect-video w-full rounded-xl bg-black object-contain" />
+              ) : (
+                <p className="mt-3 rounded-xl border border-amber-400/30 bg-amber-500/[0.07] px-3 py-2 text-[10px] font-bold text-amber-200">الرابط غير مدعوم حتى تكتمل صيغة YouTube أو MP4/WebM أو المسار الداخلي.</p>
+              );
+            })()}
           </div>
           <button
             type="button"

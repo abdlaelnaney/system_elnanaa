@@ -66,6 +66,8 @@ export default function ClientPortal() {
   const [recipePicker, setRecipePicker] = useState(false);
   const [logBusy, setLogBusy] = useState(false);
   const [logMsg, setLogMsg] = useState<{ tone: "gold" | "green"; text: string } | null>(null);
+  const [todayChoiceOpen, setTodayChoiceOpen] = useState(false);
+  const [mealType, setMealType] = useState<"فطار"|"غداء"|"عشاء"|"سناك">("فطار");
 
   const load = useCallback(async (rawId: string | number, rawPhone: string) => {
     try {
@@ -159,6 +161,31 @@ export default function ClientPortal() {
     }
   }
 
+  async function updateLog(log: MealLogRow, grams: number, nextMealType: string) {
+    if (!data) return;
+    if (!Number.isFinite(grams) || grams <= 0) return;
+    setLogBusy(true);
+    setLogMsg(null);
+    try {
+      const res = await fetch("/api/meal-log", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: log.id, intakeId: data.intake.id, phone, grams, mealType: nextMealType }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        setLogMsg({ tone: "gold", text: json.error ?? "تعذّر التعديل" });
+        return;
+      }
+      setLogMsg({ tone: "green", text: json.message });
+      await load(data.intake.id, phone);
+    } catch {
+      setLogMsg({ tone: "gold", text: "تعذّر الاتصال بالخادم" });
+    } finally {
+      setLogBusy(false);
+    }
+  }
+
   async function sendCheckin(e: React.FormEvent) {
     e.preventDefault();
     if (!data) return;
@@ -207,7 +234,7 @@ export default function ClientPortal() {
               <label className="mb-1.5 block text-[11px] font-bold text-bone/60">رقم المتدرب *</label>
               <input required value={id} onChange={(e) => setId(e.target.value)}
                 className="field text-center text-lg font-black tabular-nums" placeholder="#12" dir="ltr" />
-              <p className="mt-1.5 text-[10px] text-bone/40">تحصل عليه بعد إرسال الاستبيان أو من الكابتن</p>
+              <p className="mt-1.5 text-[10px] text-bone/40">تحصل عليه بعد التسجيل أو من الكابتن</p>
             </div>
             <div>
               <label className="mb-1.5 block text-[11px] font-bold text-bone/60">رقم الهاتف المسجّل *</label>
@@ -228,7 +255,7 @@ export default function ClientPortal() {
 
           <div className="mt-6 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4 text-[11px] leading-6 text-bone/50">
             <span className="font-black text-gold-300">لم تسجّل بعد؟</span>{" "}
-            <a href="/intake" className="font-black text-gold-300 underline underline-offset-2">أكمل الاستبيان أولاً</a>{" "}
+            <a href="/#register" className="font-black text-gold-300 underline underline-offset-2">اكمل التسجيل أولاً</a>{" "}
             واحصل على رقم المتدرب الخاص بك.
           </div>
         </div>
@@ -295,15 +322,10 @@ export default function ClientPortal() {
         {/* حالة فتح المكتبات */}
         {data.unlocked ? (
           <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-            <button onClick={() => setFoodPicker(true)} disabled={logBusy}
+            <button onClick={() => setTodayChoiceOpen(true)} disabled={logBusy}
               className="btn-shine flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-l from-gold-300 to-gold-600 py-3.5 text-sm font-black text-coal-950 disabled:opacity-60">
               <Salad size={17} />
-              أضف صنفاً من مكتبة الأكل
-            </button>
-            <button onClick={() => setRecipePicker(true)} disabled={logBusy}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-gold-500/40 py-3.5 text-sm font-black text-gold-300 transition hover:bg-gold-500 hover:text-coal-950 disabled:opacity-60">
-              <BookOpen size={17} />
-              أضف وجبة من كتاب الوصفات
+              هتاكل إيه النهاردة؟
             </button>
           </div>
         ) : (
@@ -348,6 +370,21 @@ export default function ClientPortal() {
                     <span className="block text-base font-black text-gold-300">−{Math.round(log.calories)}</span>
                     <span className="block text-[9px] font-bold text-bone/35">سعرة</span>
                   </span>
+                  <select
+                    value={(log as MealLogRow & { mealType?: string }).mealType ?? "سناك"}
+                    onChange={(e) => void updateLog(log, log.grams ?? 100, e.target.value)}
+                    className="field w-full px-3 py-2 text-[10px] sm:w-28"
+                  >
+                    {["فطار","غداء","عشاء","سناك"].map((type) => <option key={type} value={type}>{type}</option>)}
+                  </select>
+                  <input
+                    type="number"
+                    min={1}
+                    defaultValue={log.grams ?? 100}
+                    onBlur={(e) => void updateLog(log, Number(e.target.value), (log as MealLogRow & { mealType?: string }).mealType ?? "سناك")}
+                    className="field w-24 text-center text-xs"
+                    aria-label="كمية الوجبة بالجرام"
+                  />
                   <button onClick={() => removeLog(log)} disabled={logBusy}
                     className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 text-bone/40 transition hover:border-red-400/50 hover:text-red-300 disabled:opacity-50"
                     aria-label="حذف من السجل">
@@ -373,7 +410,17 @@ export default function ClientPortal() {
             )}
           </h2>
           {!data.dietPlan ? (
-            <EmptyBox text="خطتك الغذائية قيد الإعداد من الكابتن — ستجدها هنا فوراً بعد اعتمادها." />
+            data.unlocked ? (
+              <div className="mt-4 rounded-2xl border border-gold-500/25 bg-gold-500/[0.06] p-4">
+                <h3 className="text-sm font-black text-gold-300">هتاكل إيه النهاردة؟</h3>
+                <p className="mt-2 text-[11px] leading-6 text-bone/55">اختَر الوجبة واختَر من مكتبة الأكل أو الوصفات وحدد الكمية؛ يخصم المتبقي فوراً.</p>
+                <button onClick={() => setTodayChoiceOpen(true)} className="btn-shine mt-4 w-full rounded-full bg-gradient-to-l from-gold-300 to-gold-600 py-3 text-xs font-black text-coal-950">
+                  اختار أكلك النهاردة
+                </button>
+              </div>
+            ) : (
+              <EmptyBox text="خطتك الغذائية قيد الإعداد من الكابتن — ستجدها هنا فوراً بعد اعتمادها." />
+            )
           ) : (
             <div className="mt-4 space-y-3">
               {meals.map((meal, mi) => {
@@ -535,6 +582,29 @@ export default function ClientPortal() {
         خروج
       </button>
 
+      {todayChoiceOpen && (
+        <div className="fixed inset-0 z-[95] grid place-items-center bg-coal-950/85 p-4 backdrop-blur-sm" onClick={() => setTodayChoiceOpen(false)}>
+          <div className="w-full max-w-lg rounded-[1.75rem] border border-gold-500/25 bg-coal-900 p-5 sm:p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-lg font-black">هتاكل إيه النهاردة؟</h3>
+              <button onClick={() => setTodayChoiceOpen(false)} className="grid h-9 w-9 place-items-center rounded-full border border-white/10 text-bone/60">×</button>
+            </div>
+            <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {(["فطار","غداء","عشاء","سناك"] as const).map((type) => (
+                <button key={type} type="button" onClick={() => setMealType(type)}
+                  className={`rounded-xl border py-3 text-xs font-black ${mealType === type ? "border-gold-500 bg-gold-500/15 text-gold-300" : "border-white/10 text-bone/55"}`}>
+                  {type}
+                </button>
+              ))}
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <button onClick={() => { setTodayChoiceOpen(false); setFoodPicker(true); }} className="btn-shine rounded-2xl bg-gradient-to-l from-gold-300 to-gold-600 px-4 py-4 text-sm font-black text-coal-950">مكتبة الأكل</button>
+              <button onClick={() => { setTodayChoiceOpen(false); setRecipePicker(true); }} className="rounded-2xl border border-gold-500/40 px-4 py-4 text-sm font-black text-gold-300">كتاب وصفات الأكل</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* منتقي الأطعمة من المكتبة */}
       <FoodPicker
         open={foodPicker}
@@ -545,7 +615,7 @@ export default function ClientPortal() {
           setFoodPicker(false);
           const grams = Number(window.prompt(`كم جرام من «${food.name}»؟`, "100") ?? "");
           if (Number.isFinite(grams) && grams > 0) {
-            void addLog({ kind: "food", foodId: food.id, grams });
+            void addLog({ kind: "food", foodId: food.id, grams, mealType });
           }
         }}
       />
@@ -555,9 +625,9 @@ export default function ClientPortal() {
         open={recipePicker}
         onClose={() => setRecipePicker(false)}
         recipes={data.recipeBook}
-        onPick={(recipe) => {
+        onPick={(recipe, grams) => {
           setRecipePicker(false);
-          void addLog({ kind: "recipe", recipeId: recipe.id });
+          void addLog({ kind: "recipe", recipeId: recipe.id, grams, mealType });
         }}
       />
     </div>
@@ -612,10 +682,11 @@ function LockedBanner({ reason }: { reason: string | null }) {
 
 function RecipePicker({ open, onClose, recipes, onPick }: {
   open: boolean; onClose: () => void; recipes: RecipeRow[];
-  onPick: (recipe: RecipeRow) => void;
+  onPick: (recipe: RecipeRow, grams: number) => void;
 }) {
   const [query, setQuery] = useState("");
   const [openCat, setOpenCat] = useState<string | null>(null);
+  const [grams, setGrams] = useState("100");
   if (!open) return null;
   const filtered = recipes.filter((r) =>
     (!query.trim() || r.name.includes(query.trim())) &&
@@ -647,13 +718,18 @@ function RecipePicker({ open, onClose, recipes, onPick }: {
             </button>
           ))}
         </div>
+        <div className="mt-3 flex items-center gap-3 rounded-xl border border-white/10 px-3 py-2">
+          <span className="text-[11px] font-bold text-bone/55">كمية الحصة</span>
+          <input type="number" min={10} value={grams} onChange={(e)=>setGrams(e.target.value)} className="field w-28 text-center text-xs" dir="ltr" />
+          <span className="text-[10px] font-bold text-bone/40">جم</span>
+        </div>
 
         <div className="mt-4 max-h-[52vh] space-y-2 overflow-y-auto overscroll-contain pl-1">
           {filtered.length === 0 ? (
             <p className="py-10 text-center text-xs font-bold text-bone/40">لا توجد وصفات مطابقة</p>
           ) : (
             filtered.map((recipe) => (
-              <button key={recipe.id} onClick={() => onPick(recipe)}
+              <button key={recipe.id} onClick={() => onPick(recipe, Number(grams) || 100)}
                 className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-3 py-2.5 text-start transition hover:border-gold-500/50 hover:bg-gold-500/[0.07] sm:px-4 sm:py-3">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold-500/15 text-gold-300">
                   <BookOpen size={17} />

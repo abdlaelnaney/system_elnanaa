@@ -68,7 +68,7 @@ export const GOAL_LABELS: Record<Goal, string> = {
   gain: "تضخيم وبناء عضلات",
 };
 
-/** أهداف الاستبيان: تنشيف / تضخيم / تحسين الأداء */
+/** أهداف التسجيل: تنشيف / تضخيم / تحسين الأداء */
 export type IntakeGoal = "cut" | "bulk" | "performance";
 
 export const INTAKE_GOAL_LABELS: Record<IntakeGoal, string> = {
@@ -83,7 +83,7 @@ export const INTAKE_GOAL_MAP: Record<IntakeGoal, Goal> = {
   performance: "maintain",
 };
 
-/** حساب عروض الاستبيان — نفس المحرّك الموحّد مع أهداف الاستبيان */
+/** حساب عروض التسجيل — نفس المحرّك الموحّد مع أهداف التسجيل */
 export function assessIntake(input: {
   age: number;
   gender: Gender;

@@ -99,8 +99,8 @@ export default function LoginPage() {
                   className="field" placeholder="01xxxxxxxxx" dir="ltr" />
               </div>
               <p className="text-[10px] leading-5 text-bone/40">
-                رقم المتدرب تحصل عليه بعد إرسال الاستبيان —{" "}
-                <a href="/intake" className="font-black text-gold-300 underline underline-offset-2">أكمل الاستبيان</a>
+                رقم المتدرب تحصل عليه بعد التسجيل —{" "}
+                <a href="/#register" className="font-black text-gold-300 underline underline-offset-2">سجّل من نموذج الاشتراك</a>
               </p>
             </div>
           ) : (

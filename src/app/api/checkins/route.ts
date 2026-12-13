@@ -7,7 +7,7 @@ import { desc, eq } from "drizzle-orm";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** عام — العميل يرسل متابعته الأسبوعية (يتحقق من وجود الاستبيان) */
+/** عام — العميل يرسل متابعته الأسبوعية بعد اكتمال التسجيل */
 export async function POST(req: Request) {
   try {
     await ensureSchema();

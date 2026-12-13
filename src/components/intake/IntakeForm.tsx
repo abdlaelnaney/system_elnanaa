@@ -85,12 +85,13 @@ export default function IntakeForm() {
           backPhoto: backPhotoData,
           paidAmount,
           remainingAmount,
+          remainingDue: remainingAmount > 0,
           floorPackageId,
         }),
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
-        setError(json.error ?? "تعذّر إرسال الاستبيان");
+        setError(json.error ?? "تعذّر إرسال التسجيل");
         return;
       }
       setDone({ id: json.data.id, message: json.message });
@@ -126,7 +127,7 @@ export default function IntakeForm() {
           className="mr-3 inline-flex items-center gap-2 rounded-full border border-white/15 px-7 py-3.5 text-sm font-black text-bone/60 transition hover:text-gold-300"
         >
           <RotateCcw size={15} />
-          تسجيل استبيان آخر
+          تسجيل متدرب آخر
         </button>
       </div>
     );
@@ -395,7 +396,7 @@ export default function IntakeForm() {
               <button onClick={submit} disabled={sending}
                 className="btn-shine flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-l from-gold-300 to-gold-600 py-3.5 text-sm font-black text-coal-950 disabled:opacity-60">
                 {sending ? <Loader2 size={16} className="animate-spin" /> : <ClipboardList size={16} />}
-                {sending ? "جارٍ إرسال الاستبيان…" : "إرسال الاستبيان — يبدأ الكابتن إعداد خطتك"}
+                {sending ? "جارٍ إرسال التسجيل…" : "إرسال التسجيل — يبدأ الكابتن إعداد خطتك"}
               </button>
             </div>
             <p className="text-center text-[10px] leading-5 text-bone/35">

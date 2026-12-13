@@ -61,6 +61,8 @@ export const subscriptions = pgTable("subscriptions", {
   backPhoto: text("back_photo"),
   paidAmount: real("paid_amount").notNull().default(0),
   remainingAmount: real("remaining_amount").notNull().default(0),
+  remainingDue: boolean("remaining_due").notNull().default(false),
+  paymentReceipt: text("payment_receipt"),
   notes: text("notes"),
   status: text("status").notNull().default("pending"),
   trainingType: text("training_type").notNull().default("online"),
@@ -88,7 +90,7 @@ export const foods = pgTable("foods", {
     .defaultNow(),
 });
 
-/** استبيان العميل الشامل — بيانات التقييم الأولي وحساب الاحتياج */
+/** بيانات تسجيل العميل الشاملة وحساب الاحتياج */
 export const intakes = pgTable("intakes", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
@@ -121,6 +123,7 @@ export const intakes = pgTable("intakes", {
   backPhoto: text("back_photo"),
   paidAmount: real("paid_amount").notNull().default(0),
   remainingAmount: real("remaining_amount").notNull().default(0),
+  remainingDue: boolean("remaining_due").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -146,6 +149,7 @@ export const mealLogs = pgTable("meal_logs", {
   intakeId: integer("intake_id").notNull(),
   loggedDate: text("logged_date").notNull(), // YYYY-MM-DD
   kind: text("kind").notNull(), // food | recipe
+  mealType: text("meal_type").notNull().default("سناك"), // food | recipe
   name: text("name").notNull(),
   grams: real("grams"),
   calories: real("calories").notNull(),

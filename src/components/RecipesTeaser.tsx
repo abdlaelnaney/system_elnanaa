@@ -70,9 +70,9 @@ export default function RecipesTeaser() {
               </div>
 
               <div className="mt-8 flex flex-col items-center gap-3">
-                <a href="/intake"
+                <a href="#register"
                   className="btn-shine inline-flex items-center gap-2 rounded-full bg-gradient-to-l from-gold-300 to-gold-600 px-7 py-3.5 text-sm font-black text-coal-950 transition-transform hover:scale-[1.03]">
-                  ابدأ الاستبيان لتفعيل اشتراكك
+                  سجّل لتفعيل اشتراكك
                 </a>
                 <a href="#packages"
                   className="text-[11px] font-black text-gold-300 underline underline-offset-4 hover:text-gold-200">

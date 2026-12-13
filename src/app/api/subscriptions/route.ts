@@ -26,6 +26,8 @@ export async function POST(req: Request) {
     const trainingType = String(form.get("trainingType") ?? "online").trim();
     const paidAmount = Number(form.get("paidAmount") ?? 0);
     const remainingAmount = Number(form.get("remainingAmount") ?? 0);
+    const remainingDue = String(form.get("remainingDue") ?? "no") === "yes";
+    const paymentReceipt = readDataUrlField(form.get("paymentReceipt"));
     const FLOOR_PRICES: Record<string, number> = { starter: 499, transform: 1350, elite: 2600 };
 
     if (name.length < 2) {
@@ -80,6 +82,8 @@ export async function POST(req: Request) {
       trainingType,
       paidAmount: floorPaid,
       remainingAmount: floorRemaining,
+      remainingDue,
+      paymentReceipt: trainingType === "online" ? paymentReceipt : null,
     });
 
     return Response.json({

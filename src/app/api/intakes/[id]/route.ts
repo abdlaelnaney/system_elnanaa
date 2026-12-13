@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 
 export const runtime = "nodejs";
 
-/** للمدرب — ملف المتدرب الكامل: الاستبيان + المتابعات */
+/** للمدرب — ملف المتدرب الكامل: بيانات التسجيل + المتابعات */
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   if (!(await isCoachAuthorized(req))) return unauthorized();
   const { id } = await ctx.params;

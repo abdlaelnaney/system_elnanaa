@@ -85,14 +85,14 @@ export default function Header() {
 
         <div className="flex items-center gap-3">
           <Link
-            href="/login"
+            href="/#register"
             title="تسجيل الدخول"
             className="hidden h-11 w-11 place-items-center rounded-full border border-white/10 bg-white/5 text-bone/70 transition-all duration-300 hover:border-gold-500/50 hover:text-gold-300 sm:grid"
           >
             <LayoutDashboard size={18} />
           </Link>
           <a
-            href="/intake"
+            href="/#register"
             className="btn-shine hidden items-center gap-2 rounded-full bg-gradient-to-l from-gold-400 to-gold-600 px-6 py-2.5 text-sm font-extrabold text-coal-950 shadow-[0_10px_30px_-10px_rgba(217,164,65,0.7)] transition-transform duration-300 hover:scale-105 lg:inline-flex"
           >
             التسجيل
@@ -126,18 +126,18 @@ export default function Header() {
             </a>
           ))}
           <a
-            href="/intake"
+            href="/#register"
             onClick={() => setOpen(false)}
             className="rounded-xl px-4 py-3 text-sm font-bold text-gold-300/90 transition-colors hover:bg-white/5"
           >
             التسجيل
           </a>
           <Link
-            href="/login"
+            href="/trainer"
             onClick={() => setOpen(false)}
             className="rounded-xl px-4 py-3 text-sm font-bold text-gold-300/90 transition-colors hover:bg-white/5"
           >
-            تسجيل الدخول
+            لوحة المدرب
           </Link>
           <Link
             href="/trainer"

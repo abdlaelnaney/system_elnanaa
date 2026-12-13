@@ -55,15 +55,22 @@ export default function Registration() {
   const [trainingType, setTrainingType] = useState<"floor" | "online">("floor");
   const [floorPackageId, setFloorPackageId] = useState<"starter" | "transform" | "elite">("starter");
   const [paidAmount, setPaidAmount] = useState("");
+  const [remainingDue, setRemainingDue] = useState<"yes"|"no">("no");
   const floorPackage = PACKAGE_OPTIONS.find((pkg) => pkg.id === floorPackageId);
   const paid = Math.max(0, Number(paidAmount) || 0);
-  const floorRemaining = Math.max(0, (floorPackage?.price ?? 0) - paid);
+  const [remainingOverride, setRemainingOverride] = useState("");
+  const calculatedRemaining = Math.max(0, (floorPackage?.price ?? 0) - paid);
+  const floorRemaining = remainingDue === "yes"
+    ? Math.max(0, Number(remainingOverride) || calculatedRemaining)
+    : 0;
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [formKey, setFormKey] = useState(0);
 
   const [inbody, setInbody] = useState<File | null>(null);
+  const [paymentReceipt, setPaymentReceipt] = useState<File | null>(null);
+  const [paymentReceiptPreview, setPaymentReceiptPreview] = useState<string | null>(null);
   const [photos, setPhotos] = useState<Record<PhotoKey, File | null>>({
     frontPhoto: null,
     sidePhoto: null,
@@ -107,12 +114,19 @@ export default function Registration() {
       data.set("paymentMethod", trainingType === "floor" ? "gym" : paymentMethod);
       data.set("paidAmount", trainingType === "floor" ? String(paid) : "0");
       data.set("remainingAmount", trainingType === "floor" ? String(floorRemaining) : "0");
+      data.set("remainingDue", remainingDue);
       if (trainingType === "floor" && (!inbody || !photos.frontPhoto || !photos.sidePhoto || !photos.backPhoto)) {
         setError("تسجيل Floor يتطلب صورة InBody و3 صور للجسم بوضوح");
         setStatus("error");
         return;
       }
+      if (trainingType === "online" && !paymentReceipt) {
+        setError("برجاء رفع صورة وصل التحويل للأونلاين");
+        setStatus("error");
+        return;
+      }
       if (inbody) data.set("inbody", await toDataUrl(inbody));
+      if (trainingType === "online" && paymentReceipt) data.set("paymentReceipt", await toDataUrl(paymentReceipt));
       for (const { key } of PHOTO_SLOTS) {
         const file = photos[key];
         if (file) data.set(key, await toDataUrl(file));
@@ -385,9 +399,21 @@ export default function Registration() {
                     <input
                       type="number"
                       value={floorRemaining}
-                      readOnly
+                      readOnly={remainingDue !== "yes"}
+                      onChange={(e)=>remainingDue==="yes" && setRemainingOverride(e.target.value)}
                       className="field text-center font-black tabular-nums text-gold-300"
                     />
+                  </div>
+                </div>
+                <div className="mt-3">
+                  <label className="mb-2 block text-xs font-bold text-bone/60">باقي عليك فلوس ولا لأ؟</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["yes","no"] as const).map((answer) => (
+                      <button key={answer} type="button" onClick={() => setRemainingDue(answer)}
+                        className={`rounded-xl border py-3 text-xs font-black ${remainingDue === answer ? "border-gold-500 bg-gold-500/15 text-gold-300" : "border-white/10 text-bone/55"}`}>
+                        {answer === "yes" ? "نعم" : "لا"}
+                      </button>
+                    ))}
                   </div>
                 </div>
               </fieldset>
@@ -489,6 +515,43 @@ export default function Registration() {
                   رقم العملية / الرقم المرجعي للتحويل (اختياري لكن يُسرّع التفعيل)
                 </label>
                 <input name="paymentReference" className="field" placeholder="مثال: 123456789012" />
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {[
+                  ["فودافون كاش", INSTAPAY_NUMBER],
+                  ["إنستا باي", VODAFONE_CASH_NUMBER],
+                ].map(([label, number]) => (
+                  <div key={label} className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-3">
+                    <span className="text-[11px] font-black">{label}</span>
+                    <button
+                      type="button"
+                      onClick={() => navigator.clipboard?.writeText(number)}
+                      className="rounded-full border border-gold-500/30 px-3 py-1.5 text-[11px] font-black text-gold-300"
+                    >
+                      نسخ {number}
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4">
+                <label className="mb-2 block text-xs font-bold text-bone/60">رفع صورة وصل التحويل *</label>
+                {paymentReceiptPreview ? (
+                  <div className="relative overflow-hidden rounded-2xl border border-gold-500/30">
+                    <img src={paymentReceiptPreview} alt="معاينة وصل التحويل" className="max-h-72 w-full object-contain" />
+                    <button type="button" onClick={() => { setPaymentReceipt(null); setPaymentReceiptPreview(null); }} className="absolute left-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-coal-950/80 text-bone">
+                      <X size={14} />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="grid min-h-32 cursor-pointer place-items-center rounded-2xl border border-dashed border-white/20 bg-white/[0.02] text-[11px] font-bold text-bone/50">
+                    اختر صورة وصل التحويل
+                    <input type="file" accept="image/*" className="sr-only" onChange={(e) => {
+                      const file=e.target.files?.[0] ?? null;
+                      setPaymentReceipt(file);
+                      setPaymentReceiptPreview(file ? URL.createObjectURL(file) : null);
+                    }} />
+                  </label>
+                )}
               </div>
               <input type="hidden" name="paymentMethod" value={paymentMethod} />
             </fieldset>

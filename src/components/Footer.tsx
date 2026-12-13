@@ -127,7 +127,7 @@ export default function Footer() {
             </li>
           </ul>
           <Link
-            href="/login"
+            href="/trainer"
             className="mt-8 inline-flex items-center gap-2 rounded-full border border-gold-500/40 px-6 py-2.5 text-xs font-black text-gold-300 transition-all duration-300 hover:bg-gold-500 hover:text-coal-950"
           >
             <LayoutDashboard size={15} />

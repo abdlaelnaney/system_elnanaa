@@ -52,6 +52,8 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   back_photo text,
   paid_amount double precision NOT NULL DEFAULT 0,
   remaining_amount double precision NOT NULL DEFAULT 0,
+  remaining_due boolean NOT NULL DEFAULT false,
+  payment_receipt text,
   notes text,
   status text NOT NULL DEFAULT 'pending',
   training_type text NOT NULL DEFAULT 'online',
@@ -166,6 +168,7 @@ CREATE TABLE IF NOT EXISTS meal_logs (
   intake_id integer NOT NULL,
   logged_date text NOT NULL,
   kind text NOT NULL,
+  meal_type text NOT NULL DEFAULT 'سناك',
   name text NOT NULL,
   grams double precision,
   calories double precision NOT NULL,
@@ -224,8 +227,22 @@ ALTER TABLE intakes ADD COLUMN IF NOT EXISTS remaining_amount double precision N
 ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS training_type text NOT NULL DEFAULT 'online';
 ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS paid_amount double precision NOT NULL DEFAULT 0;
 ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS remaining_amount double precision NOT NULL DEFAULT 0;
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS payment_receipt text;
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS remaining_due boolean NOT NULL DEFAULT false;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS remaining_due boolean NOT NULL DEFAULT false;
 ALTER TABLE exercises ADD COLUMN IF NOT EXISTS video_url text;
 ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS intake_id integer;
+ALTER TABLE meal_logs ADD COLUMN IF NOT EXISTS meal_type text NOT NULL DEFAULT 'سناك';
+UPDATE exercises SET name='Lunges' WHERE name='اندفاع (لانجز)';
+UPDATE exercises SET name='Bulgarian Split Squat' WHERE name='اندفاع بلغاري';
+UPDATE exercises SET name='Romanian Deadlift' WHERE name='ديد لفت روماني';
+UPDATE exercises SET name='Seated Calf Raise' WHERE name='رفعة سمانة جالساً';
+UPDATE exercises SET name='Front Squat' WHERE name='سكوات أمامي';
+UPDATE exercises SET name='Barbell Squat' WHERE name='سكوات بالبار';
+UPDATE exercises SET name='Leg Extension' WHERE name='ليج اكستنشن';
+UPDATE exercises SET name='Seated Leg Curl' WHERE name='ليج كيرل جالس';
+UPDATE exercises SET name='Hip Thrust' WHERE name='هيب ثراست';
+UPDATE exercises SET name='Leg Press' WHERE name='ليغ برس';
 `;
 
 let promise: Promise<void> | null = null;

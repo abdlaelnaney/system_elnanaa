@@ -7,9 +7,9 @@ const STEPS = [
   {
     icon: Calculator,
     num: "01",
-    title: "املأ الاستبيان",
-    desc: "دقيقة ونصف: بياناتك وهدفك ونمط حياتك — نحسب سعراتك وماكروزك تلقائياً بدقة.",
-    badge: "/intake",
+    title: "سجّل بياناتك",
+    desc: "اختر مسار Floor داخل الجيم أو أونلاين وسجّل بياناتك وملفاتك في نموذج واحد.",
+    badge: "#register",
   },
   {
     icon: Salad,
@@ -49,7 +49,7 @@ export default function HowItWorks() {
             أربع خطوات <span className="gold-gradient-text">لفريقك الأفضل</span>
           </h2>
           <p className="mt-4 text-[13px] leading-7 text-bone/60 sm:text-sm sm:leading-8">
-            نظام متكامل من الاستبيان إلى المتابعة — كل شيء في مكان واحد وتحت إشراف الكابتن مباشرة.
+            نظام متكامل من التسجيل إلى المتابعة — كل شيء في مكان واحد وتحت إشراف الكابتن مباشرة.
           </p>
         </Reveal>
 
@@ -81,8 +81,8 @@ export default function HowItWorks() {
             <Sparkles size={24} className="text-gold-400" />
             <p className="text-sm font-bold leading-8 text-bone/75">
               كل شيء يبدأ بخطوة واحدة —{" "}
-              <a href="/intake" className="font-black text-gold-300 underline underline-offset-4">
-                أكمل الاستبيان المجاني الآن
+              <a href="#register" className="font-black text-gold-300 underline underline-offset-4">
+                سجّل الآن في نموذج الاشتراك
               </a>{" "}
               واحصل على حسابك من سعراتك خلال ثوانٍ.
             </p>

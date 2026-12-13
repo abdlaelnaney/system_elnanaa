@@ -43,6 +43,7 @@ export async function POST(req: Request) {
     const intakeId = Number(body.intakeId);
     const phone = String(body.phone ?? "");
     const kind = String(body.kind ?? "food");
+    const mealType = ["فطار","غداء","عشاء","سناك"].includes(String(body.mealType)) ? String(body.mealType) : "سناك";
 
     if (!Number.isInteger(intakeId) || intakeId <= 0) {
       return Response.json({ ok: false, error: "معرّف غير صالح" }, { status: 400 });
@@ -66,11 +67,13 @@ export async function POST(req: Request) {
         return Response.json({ ok: false, error: "الوصفة غير موجودة" }, { status: 404 });
       }
       name = recipe.name;
-      grams = 100;
-      calories = recipe.calories;
-      protein = recipe.protein;
-      carbs = recipe.carbs;
-      fats = recipe.fats;
+      const amount = Number(body.grams ?? 100);
+      grams = Number.isFinite(amount) && amount > 0 ? Math.round(amount * 10) / 10 : 100;
+      const factor = grams / 100;
+      calories = Math.round(recipe.calories * factor * 10) / 10;
+      protein = Math.round(recipe.protein * factor * 10) / 10;
+      carbs = Math.round(recipe.carbs * factor * 10) / 10;
+      fats = Math.round(recipe.fats * factor * 10) / 10;
     } else {
       const foodId = Number(body.foodId);
       const amount = Number(body.grams);
@@ -96,6 +99,7 @@ export async function POST(req: Request) {
         intakeId,
         loggedDate: today(),
         kind: kind === "recipe" ? "recipe" : "food",
+        mealType,
         name,
         grams,
         calories,
@@ -113,6 +117,69 @@ export async function POST(req: Request) {
   } catch (error) {
     console.error("POST /api/meal-log", error);
     return Response.json({ ok: false, error: "خطأ في الخادم" }, { status: 500 });
+  }
+}
+
+/** تعديل كمية وجبة وساعة تصنيفها مع إعادة حساب السعرات والماكروز فوراً */
+export async function PATCH(req: Request) {
+  try {
+    await ensureSchema();
+    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    const logId = Number(body.id);
+    const intakeId = Number(body.intakeId);
+    const phone = String(body.phone ?? "");
+    const grams = Number(body.grams);
+    const mealType = String(body.mealType ?? "");
+    if (!Number.isInteger(logId) || !Number.isInteger(intakeId) || !Number.isFinite(grams) || grams <= 0) {
+      return Response.json({ ok: false, error: "بيانات الكمية غير صالحة" }, { status: 400 });
+    }
+    const gate = await verifyUnlocked(intakeId, phone);
+    if (!gate.ok) return Response.json({ ok: false, error: gate.error }, { status: gate.status });
+
+    const [existing] = await db
+      .select()
+      .from(mealLogs)
+      .where(and(eq(mealLogs.id, logId), eq(mealLogs.intakeId, intakeId)))
+      .limit(1);
+    if (!existing) return Response.json({ ok: false, error: "السجل غير موجود" }, { status: 404 });
+
+    let calories = 0;
+    let protein = 0;
+    let carbs = 0;
+    let fats = 0;
+    if (existing.kind === "recipe") {
+      const [recipe] = await db.select().from(recipes).where(eq(recipes.name, existing.name)).limit(1);
+      if (!recipe) return Response.json({ ok: false, error: "الوصفة غير موجودة" }, { status: 404 });
+      const factor = grams / 100;
+      calories = Math.round(recipe.calories * factor * 10) / 10;
+      protein = Math.round(recipe.protein * factor * 10) / 10;
+      carbs = Math.round(recipe.carbs * factor * 10) / 10;
+      fats = Math.round(recipe.fats * factor * 10) / 10;
+    } else {
+      const [food] = await db.select().from(foods).where(eq(foods.name, existing.name)).limit(1);
+      if (!food) return Response.json({ ok: false, error: "الصنف غير موجود" }, { status: 404 });
+      const factor = grams / 100;
+      calories = Math.round(food.kcal * factor * 10) / 10;
+      protein = Math.round(food.protein * factor * 10) / 10;
+      carbs = Math.round(food.carbs * factor * 10) / 10;
+      fats = Math.round(food.fats * factor * 10) / 10;
+    }
+
+    await db
+      .update(mealLogs)
+      .set({
+        grams: Math.round(grams * 10) / 10,
+        calories,
+        protein,
+        carbs,
+        fats,
+        ...( ["فطار","غداء","عشاء","سناك"].includes(mealType) ? { mealType } : {} ),
+      })
+      .where(eq(mealLogs.id, logId));
+    return Response.json({ ok: true, message: "تم تحديث الكمية والقيم الغذائية" });
+  } catch (error) {
+    console.error("PATCH /api/meal-log", error);
+    return Response.json({ ok: false, error: "تعذّر تحديث الوجبة" }, { status: 500 });
   }
 }
 

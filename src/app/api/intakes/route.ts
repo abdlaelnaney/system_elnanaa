@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 const INTAKE_GOALS: IntakeGoal[] = ["cut", "bulk", "performance"];
 
-/** عام — إرسال استبيان العميل (حساب تلقائي + حفظ) */
+/** عام — إرسال تسجيل العميل وحساب بياناته المؤقتة */
 export async function POST(req: Request) {
   try {
     await ensureSchema();
@@ -35,6 +35,7 @@ export async function POST(req: Request) {
     const backPhoto = typeof body.backPhoto === "string" ? body.backPhoto : null;
     const paidAmount = Number(body.paidAmount ?? 0);
     const remainingAmount = Number(body.remainingAmount ?? 0);
+    const remainingDue = Boolean(body.remainingDue);
     const floorPackageId = String(body.floorPackageId ?? "starter");
     const FLOOR_PRICES: Record<string, number> = { starter: 499, transform: 1350, elite: 2600 };
     const floorPrice = FLOOR_PRICES[floorPackageId] ?? 499;
@@ -99,6 +100,7 @@ export async function POST(req: Request) {
         backPhoto,
         paidAmount: floorPaid,
         remainingAmount: floorRemaining,
+        remainingDue,
       })
       .returning();
 

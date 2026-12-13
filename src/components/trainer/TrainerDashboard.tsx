@@ -235,10 +235,10 @@ function OverviewPanel({
           <div className="mt-4 grid place-items-center rounded-2xl border border-dashed border-white/15 px-6 py-10 text-center">
             <Users size={26} className="text-gold-400/50" />
             <p className="mt-3 text-[11px] font-semibold leading-6 text-bone/45">
-              لا يوجد متدربون بعد — عند إرسال أول استبيان ستظهر بياناته هنا فوراً.
+              لا يوجد متدربون بعد — عند أول تسجيل ستظهر بياناته هنا فوراً.
               <br />
-              <a href="/intake" className="mt-1 inline-block font-black text-gold-300 underline underline-offset-2">
-                افتح نموذج الاستبيان للتجربة ←
+              <a href="/#register" className="mt-1 inline-block font-black text-gold-300 underline underline-offset-2">
+                افتح نموذج الاشتراك للتجربة ←
               </a>
             </p>
           </div>
@@ -345,7 +345,7 @@ function ClientsPanel({
           <Users size={28} className="text-gold-400/50" />
           <p className="mt-4 max-w-md text-sm font-semibold leading-7 text-bone/50">
             {intakes.length === 0
-              ? "لا يوجد متدربون بعد — أول استبيان يُرسل من الموقع يظهر هنا تلقائياً."
+              ? "لا يوجد متدربون بعد — أول تسجيل من الموقع يظهر هنا تلقائياً."
               : "لا نتائج مطابقة لبحثك — جرّب كلمة أخرى."}
           </p>
         </div>
@@ -392,7 +392,7 @@ function MiniStat({ label, value }: { label: string; value: string | number }) {
   );
 }
 
-/** ملف المتدرب الكامل — استبيان + متابعات + رد + بناء خطط */
+/** ملف المتدرب الكامل — بيانات التسجيل + متابعات + رد + بناء خطط */
 function ClientFileModal({
   headers, intakeId, onClose, onBuildDiet, onChanged,
 }: {
@@ -537,9 +537,9 @@ function ClientFileModal({
               <div className="mt-4 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-4 py-2.5 text-[11px] font-black text-emerald-200">{notice}</div>
             )}
 
-            {/* إجابات الاستبيان */}
+            {/* بيانات التسجيل */}
             <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-              <h3 className="text-xs font-black text-gold-300">إجابات الاستبيان</h3>
+              <h3 className="text-xs font-black text-gold-300">بيانات التسجيل</h3>
               <div className="mt-3 grid grid-cols-2 gap-3 text-[11px] sm:grid-cols-3 lg:grid-cols-4">
                 <Field label="السن" value={`${data.intake.age} سنة`} />
                 <Field label="النوع" value={data.intake.gender === "male" ? "ذكر" : "أنثى"} />

@@ -150,6 +150,12 @@ export default function ClientRequests({
                     </div>
                   </div>
                 )}
+                {sub.trainingType === "online" && sub.paymentReceipt && (
+                  <a href={resolveUpload(sub.paymentReceipt)} target="_blank" rel="noreferrer"
+                    className="mt-3 block overflow-hidden rounded-xl border border-gold-500/30">
+                    <img src={resolveUpload(sub.paymentReceipt)} alt="وصل التحويل" className="h-32 w-full object-contain" />
+                  </a>
+                )}
 
                 {uploads.length > 0 && (
                   <div className="mt-3.5 flex flex-wrap gap-2 sm:gap-2.5">
