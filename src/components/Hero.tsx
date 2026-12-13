@@ -26,7 +26,7 @@ export default function Hero({ heroImage }: { heroImage?: string }) {
         <motion.img
           key={`${src.length}-${src.slice(0, 52)}`}
           src={src}
-          alt="الكابتن عبد الله النعناع — Elnanaa Coaching"
+          alt="— Elnanaa"
           className="h-full w-full object-cover object-center"
           initial={false}
           animate={{ scale: 1, opacity: 1 }}
