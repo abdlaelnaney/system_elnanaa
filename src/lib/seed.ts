@@ -9,7 +9,7 @@ import {
   EXTRA_RECIPE_SEED,
   TRANSFORMATION_SEED,
 } from "@/lib/seed-data";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 async function count(table: typeof foods | typeof exercises | typeof transformations | typeof recipes) {
   const [row] = await db.select({ c: sql<number>`count(*)::int` }).from(table);
@@ -58,6 +58,18 @@ async function doSeed() {
     await db.insert(exercises).values(
       EXERCISE_SEED.map(([name, muscleGroup]) => ({ name, muscleGroup })),
     );
+  } else {
+    const seededExercises = await db
+      .select({ id: exercises.id })
+      .from(exercises)
+      .where(eq(exercises.isCustom, false))
+      .orderBy(exercises.id);
+    for (let i = 0; i < Math.min(seededExercises.length, EXERCISE_SEED.length); i++) {
+      await db
+        .update(exercises)
+        .set({ name: EXERCISE_SEED[i][0], muscleGroup: EXERCISE_SEED[i][1] })
+        .where(eq(exercises.id, seededExercises[i].id));
+    }
   }
 
   if ((await count(transformations)) === 0) {

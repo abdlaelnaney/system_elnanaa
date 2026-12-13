@@ -92,6 +92,7 @@ export async function POST(req: Request) {
         targetsConfirmed: false,
         status: "new",
         trainingType,
+        floorPackageId: trainingType === "floor" ? floorPackageId : null,
         inbodyFile,
         frontPhoto,
         sidePhoto,

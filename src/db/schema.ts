@@ -114,6 +114,7 @@ export const intakes = pgTable("intakes", {
   /** هل حدّد المدرب الأهداف (سعرات + ماكروز) فعلاً؟ شرط فتح المكتبات للعميل */
   targetsConfirmed: boolean("targets_confirmed").notNull().default(false),
   trainingType: text("training_type").notNull().default("floor"),
+  floorPackageId: text("floor_package_id"),
   inbodyFile: text("inbody_file"),
   frontPhoto: text("front_photo"),
   sidePhoto: text("side_photo"),

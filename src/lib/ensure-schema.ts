@@ -144,6 +144,7 @@ CREATE TABLE IF NOT EXISTS intakes (
   status text NOT NULL DEFAULT 'new',
   targets_confirmed boolean NOT NULL DEFAULT false,
   training_type text NOT NULL DEFAULT 'floor',
+  floor_package_id text,
   inbody_file text,
   front_photo text,
   side_photo text,
@@ -213,6 +214,7 @@ ALTER TABLE calculations ADD COLUMN IF NOT EXISTS resolved boolean NOT NULL DEFA
 ALTER TABLE diet_plans ADD COLUMN IF NOT EXISTS intake_id integer;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS targets_confirmed boolean NOT NULL DEFAULT false;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS training_type text NOT NULL DEFAULT 'floor';
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS floor_package_id text;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS inbody_file text;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS front_photo text;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS side_photo text;

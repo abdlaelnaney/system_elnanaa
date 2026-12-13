@@ -564,6 +564,11 @@ function ClientFileModal({
                 <Field label="نوع التدريب" value={data.intake.trainingType === "online" ? "أونلاين" : "Floor داخل الجيم"} />
                 {data.intake.trainingType === "floor" && (
                   <>
+                    <Field label="باقة Floor" value={
+                      data.intake.floorPackageId === "elite" ? "باقة المتابعة 6 شهور"
+                        : data.intake.floorPackageId === "transform" ? "باقة المتابعة 3 شهور"
+                          : "باقة المتابعة الشهرية"
+                    } />
                     <Field label="المدفوع في الجيم" value={`${data.intake.paidAmount ?? 0} ج.م`} />
                     <Field label="المبلغ المتبقي" value={`${data.intake.remainingAmount ?? 0} ج.م`} />
                   </>

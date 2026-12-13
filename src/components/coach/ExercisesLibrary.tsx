@@ -50,7 +50,7 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
     const q = query.trim();
     return exercises.filter((e) => {
       if (group !== "الكل" && e.muscleGroup !== group) return false;
-      if (q && !e.name.includes(q)) return false;
+      if (q && !e.name.toLowerCase().includes(q.toLowerCase())) return false;
       return true;
     });
   }, [exercises, query, group]);
