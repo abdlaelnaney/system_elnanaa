@@ -108,14 +108,6 @@ export default function Header() {
           >
             دخول المتدرب
           </Link>
-          <button
-            type="button"
-            onClick={() => goToSection("register")}
-            title="التسجيل"
-            className="hidden h-11 w-11 place-items-center rounded-full border border-white/10 bg-white/5 text-bone/70 transition-all duration-300 hover:border-gold-500/50 hover:text-gold-300 sm:grid"
-          >
-            <LayoutDashboard size={18} />
-          </button>
           <a
             href="#register"
             onClick={(e) => { e.preventDefault(); goToSection("register"); }}
