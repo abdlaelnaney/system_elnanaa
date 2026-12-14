@@ -100,7 +100,7 @@ export default function LoginPage() {
               </div>
               <p className="text-[10px] leading-5 text-bone/40">
                 رقم المتدرب تحصل عليه بعد التسجيل —{" "}
-                <a href="/#register" className="font-black text-gold-300 underline underline-offset-2">سجّل من نموذج الاشتراك</a>
+                <a href="/#register" className="font-black text-gold-300 underline underline-offset-2">ليس لديك حساب؟ سجّل من نموذج الاشتراك</a>
               </p>
             </div>
           ) : (

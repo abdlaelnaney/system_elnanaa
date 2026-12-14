@@ -41,6 +41,22 @@ export function LogoMark({ size = 44 }: { size?: number }) {
 export default function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const [pagesOpen, setPagesOpen] = useState(false);
+
+  function goToSection(target: string) {
+    setOpen(false);
+    setPagesOpen(false);
+    const cleanHash = target.replace(/^.*#/, "");
+    if (window.location.pathname !== "/") {
+      window.location.assign(`/#${cleanHash}`);
+      return;
+    }
+    const element = document.getElementById(cleanHash);
+    if (element) {
+      window.history.replaceState(null, "", `#${cleanHash}`);
+      element.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 30);
@@ -58,7 +74,7 @@ export default function Header() {
       }`}
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:h-20 sm:px-6 lg:px-8">
-        <Link href="#home" className="group flex min-w-0 items-center gap-2 sm:gap-3">
+        <button type="button" onClick={() => goToSection("home")} className="group flex min-w-0 items-center gap-2 text-start sm:gap-3">
           <LogoMark size={40} />
           <span className="shrink-0 leading-none" aria-label="ELNANAA Coaching">
             <span className="block whitespace-nowrap text-sm font-black tracking-[0.12em] text-bone min-[400px]:text-lg min-[400px]:tracking-[0.18em]">
@@ -69,35 +85,52 @@ export default function Header() {
               <Sparkles size={8} className="hidden opacity-70 min-[360px]:block" />
             </span>
           </span>
-        </Link>
+        </button>
 
         <nav className="hidden items-center gap-8 lg:flex">
           {NAV_LINKS.map((link) => (
-            <a
+            <button
               key={link.href}
-              href={link.href}
+              type="button"
+              onClick={() => goToSection(link.href)}
               className="relative text-sm font-semibold text-bone/70 transition-colors duration-300 hover:text-gold-300 after:absolute after:-bottom-1.5 after:right-0 after:h-px after:w-0 after:bg-gold-400 after:transition-all after:duration-300 hover:after:w-full"
             >
               {link.label}
-            </a>
+            </button>
           ))}
         </nav>
 
         <div className="flex items-center gap-3">
           <Link
-            href="/#register"
-            title="تسجيل الدخول"
+            href="/dashboard"
+            title="دخول المتدرب"
+            className="hidden h-11 items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 text-xs font-black text-bone/70 transition hover:border-gold-500/50 hover:text-gold-300 sm:flex"
+          >
+            دخول المتدرب
+          </Link>
+          <button
+            type="button"
+            onClick={() => goToSection("register")}
+            title="التسجيل"
             className="hidden h-11 w-11 place-items-center rounded-full border border-white/10 bg-white/5 text-bone/70 transition-all duration-300 hover:border-gold-500/50 hover:text-gold-300 sm:grid"
           >
             <LayoutDashboard size={18} />
-          </Link>
+          </button>
           <a
-            href="/#register"
+            href="#register"
+            onClick={(e) => { e.preventDefault(); goToSection("register"); }}
             className="btn-shine hidden items-center gap-2 rounded-full bg-gradient-to-l from-gold-400 to-gold-600 px-6 py-2.5 text-sm font-extrabold text-coal-950 shadow-[0_10px_30px_-10px_rgba(217,164,65,0.7)] transition-transform duration-300 hover:scale-105 lg:inline-flex"
           >
             التسجيل
             <ArrowLeft size={16} />
           </a>
+          <button
+            onClick={() => setPagesOpen((value) => !value)}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/5 text-bone sm:h-11 sm:w-11"
+            aria-label="قائمة الصفحات والأقسام"
+          >
+            <LayoutDashboard size={18} />
+          </button>
           <button
             onClick={() => setOpen(!open)}
             className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/5 text-bone sm:h-11 sm:w-11 lg:hidden"
@@ -108,6 +141,33 @@ export default function Header() {
         </div>
       </div>
 
+      {pagesOpen && (
+        <div className="fixed left-3 right-3 top-20 z-[80] mx-auto max-w-md rounded-[1.5rem] border border-gold-500/30 bg-coal-950/95 p-3 shadow-2xl backdrop-blur-xl sm:left-auto sm:right-5 sm:w-80">
+          <div className="mb-2 px-3 py-2 text-[10px] font-black tracking-widest text-gold-400">الصفحات والأقسام</div>
+          <nav className="grid grid-cols-2 gap-2">
+            {[
+              ["home","الرئيسية"],
+              ["how","كيف يعمل"],
+              ["transformations","التحولات"],
+              ["packages","الباقات"],
+              ["recipes","الوصفات"],
+              ["faq","الأسئلة"],
+              ["register","التسجيل"],
+              ["about","عن الكابتن"],
+            ].map(([id,label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => goToSection(id)}
+                className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-3 text-start text-xs font-black text-bone/75 transition hover:border-gold-500/40 hover:text-gold-300"
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+        </div>
+      )}
+
       {/* قائمة الموبايل */}
       <div
         className={`overflow-hidden border-b border-white/10 bg-coal-950/95 backdrop-blur-xl transition-all duration-500 lg:hidden ${
@@ -116,33 +176,33 @@ export default function Header() {
       >
         <nav className="flex flex-col gap-1 px-4 py-3">
           {NAV_LINKS.map((link) => (
-            <a
+            <button
               key={link.href}
-              href={link.href}
-              onClick={() => setOpen(false)}
+              type="button"
+              onClick={() => goToSection(link.href)}
               className="rounded-xl px-4 py-3 text-sm font-bold text-bone/80 transition-colors hover:bg-white/5 hover:text-gold-300"
             >
               {link.label}
-            </a>
+            </button>
           ))}
-          <a
-            href="/#register"
-            onClick={() => setOpen(false)}
+          <button
+            type="button"
+            onClick={() => goToSection("register")}
             className="rounded-xl px-4 py-3 text-sm font-bold text-gold-300/90 transition-colors hover:bg-white/5"
           >
             التسجيل
-          </a>
+          </button>
           <Link
-            href="/trainer"
+            href="/dashboard"
             onClick={() => setOpen(false)}
             className="rounded-xl px-4 py-3 text-sm font-bold text-gold-300/90 transition-colors hover:bg-white/5"
           >
-            لوحة المدرب
+            دخول المتدرب
           </Link>
           <Link
             href="/trainer"
             onClick={() => setOpen(false)}
-            className="rounded-xl border border-gold-500/30 bg-gold-500/10 px-4 py-3 text-sm font-black text-gold-300 transition-colors hover:bg-gold-500/15"
+            className="rounded-xl px-4 py-3 text-sm font-bold text-gold-300/90 transition-colors hover:bg-white/5"
           >
             لوحة المدرب
           </Link>

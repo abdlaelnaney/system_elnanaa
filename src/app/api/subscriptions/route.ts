@@ -1,5 +1,7 @@
 import { db } from "@/db";
 import { subscriptions } from "@/db/schema";
+import { intakes } from "@/db/schema";
+import { ensureSchema } from "@/lib/ensure-schema";
 import { readDataUrlField } from "@/lib/uploads";
 
 export const runtime = "nodejs";
@@ -10,6 +12,7 @@ export const runtime = "nodejs";
  */
 export async function POST(req: Request) {
   try {
+    await ensureSchema();
     const form = await req.formData();
 
     const name = String(form.get("name") ?? "").trim();
@@ -51,6 +54,9 @@ export async function POST(req: Request) {
     if (trainingType !== "floor" && !["instapay", "vodafone"].includes(paymentMethod)) {
       return Response.json({ ok: false, error: "برجاء اختيار وسيلة الدفع" }, { status: 400 });
     }
+    if (trainingType === "online" && !paymentReceipt) {
+      return Response.json({ ok: false, error: "برجاء رفع صورة وصل التحويل للأونلاين" }, { status: 400 });
+    }
 
     const inbodyFile = readDataUrlField(form.get("inbody"), true);
     const frontPhoto = readDataUrlField(form.get("frontPhoto"));
@@ -84,6 +90,38 @@ export async function POST(req: Request) {
       remainingAmount: floorRemaining,
       remainingDue,
       paymentReceipt: trainingType === "online" ? paymentReceipt : null,
+    });
+
+    await db.insert(intakes).values({
+      name,
+      phone,
+      age: Math.round(age),
+      gender,
+      height,
+      weight,
+      goal: goal === "gain" ? "bulk" : goal === "maintain" ? "performance" : "cut",
+      trainingDays: 4,
+      activityLevel: "moderate",
+      neat: 30,
+      injuries: null,
+      dietPreferences: notes || null,
+      bmr: 0,
+      tdee: 0,
+      targetCalories: 0,
+      targetProtein: 0,
+      targetCarbs: 0,
+      targetFats: 0,
+      status: "new",
+      targetsConfirmed: false,
+      trainingType,
+      floorPackageId: trainingType === "floor" ? packageId : null,
+      inbodyFile,
+      frontPhoto,
+      sidePhoto,
+      backPhoto,
+      paidAmount: floorPaid,
+      remainingAmount: floorRemaining,
+      remainingDue,
     });
 
     return Response.json({
