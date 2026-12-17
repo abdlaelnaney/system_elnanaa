@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Crown, Flame, Rocket } from "lucide-react";
+import { useUiLanguage } from "@/lib/ui-language";
 import Reveal from "./Reveal";
 
 const ICONS: Record<string, typeof Rocket> = {
@@ -66,6 +67,27 @@ export function selectPackage(id: string) {
 }
 
 export default function Packages() {
+  const isEnglish = useUiLanguage() === "en";
+  const englishPackages: Record<string, { title: string; duration: string; tagline: string; features: string[] }> = {
+    starter: {
+      title: "Monthly Coaching",
+      duration: "1 month",
+      tagline: "Start your journey with a clear plan",
+      features: ["Personalized workout plan", "Nutrition plan with calorie targets", "Weekly WhatsApp check-ins", "Plan adjustments as you progress"],
+    },
+    transform: {
+      title: "3-Month Coaching",
+      duration: "3 months",
+      tagline: "A focused path to lasting change",
+      features: ["Everything in monthly coaching", "Frequent check-ins and regular updates", "InBody report review", "Monthly coach consultation", "Flexible meal alternatives"],
+    },
+    elite: {
+      title: "6-Month Coaching",
+      duration: "6 months",
+      tagline: "Long-term support and best value",
+      features: ["Everything in 3-month coaching", "Priority support", "Regular InBody review and plan updates", "Weekly coach consultation", "Competition and photo-shoot preparation", "Private client community"],
+    },
+  };
   return (
     <section id="packages" className="relative overflow-hidden py-28 lg:py-36">
       <div className="pointer-events-none absolute -right-32 top-24 h-96 w-96 rounded-full bg-gold-500/10 blur-[120px]" />
@@ -74,19 +96,21 @@ export default function Packages() {
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <Reveal className="mx-auto max-w-2xl text-center">
           <span className="text-[11px] font-black tracking-[0.25em] text-gold-400 sm:text-xs sm:tracking-[0.35em]">
-            03 — باقات المتابعة
+            {isEnglish ? "03 — Coaching packages" : "03 — باقات المتابعة"}
           </span>
           <h2 className="mt-4 text-3xl font-black leading-tight sm:mt-5 sm:text-4xl lg:text-5xl xl:text-6xl">
-            اختر باقتك… <span className="gold-gradient-text">وابدأ التحوّل</span>
+            {isEnglish ? <>Choose your plan… <span className="gold-gradient-text">start your transformation</span></> : <>اختر باقتك… <span className="gold-gradient-text">وابدأ التحوّل</span></>}
           </h2>
           <p className="mt-4 text-[13px] leading-7 text-bone/60 sm:mt-5 sm:text-sm sm:leading-8 lg:text-base">
-            كل الباقات تشمل نظاماً تدريبياً وغذائياً مصمماً خصيصاً لك بعد دراسة
+            {isEnglish
+              ? "Every plan includes personalized training and nutrition based on your profile, with coach support. Online payment is available through InstaPay or Vodafone Cash."
+              : <>كل الباقات تشمل نظاماً تدريبياً وغذائياً مصمماً خصيصاً لك بعد دراسة
             بياناتك وتقاريرك، مع متابعة مستمرة من الكابتن — ادفع بسهولة عبر
-            InstaPay أو Fawry.
+            InstaPay أو Fawry.</>}
           </p>
         </Reveal>
 
-        <div className="mt-16 grid gap-6 lg:grid-cols-3 lg:gap-8" dir="rtl">
+        <div className="mt-16 grid gap-6 lg:grid-cols-3 lg:gap-8" dir={isEnglish ? "ltr" : "rtl"}>
           {PACKAGES.map((pkg, i) => {
             const Icon = ICONS[pkg.id];
             return (
@@ -100,7 +124,7 @@ export default function Packages() {
                 >
                   {pkg.featured && (
                     <div className="absolute left-0 top-0 rounded-br-2xl bg-gradient-to-l from-gold-400 to-gold-600 px-4 py-1.5 text-[11px] font-black text-coal-950">
-                      الأكثر طلباً
+                      {isEnglish ? "Most popular" : "الأكثر طلباً"}
                     </div>
                   )}
                   <div
@@ -113,20 +137,20 @@ export default function Packages() {
                     <Icon size={26} />
                   </div>
 
-                  <h3 className="text-2xl font-black">{pkg.title}</h3>
-                  <p className="mt-1.5 text-xs font-semibold text-bone/50">{pkg.tagline}</p>
+                  <h3 className="text-2xl font-black">{isEnglish ? englishPackages[pkg.id].title : pkg.title}</h3>
+                  <p className="mt-1.5 text-xs font-semibold text-bone/50">{isEnglish ? englishPackages[pkg.id].tagline : pkg.tagline}</p>
 
                   <div className="mt-6 flex items-end gap-2">
                     <span className="text-5xl font-black tracking-tight text-gold-300">
                       {pkg.price}
                     </span>
                     <span className="pb-1.5 text-sm font-bold text-bone/50">
-                      ج.م / {pkg.duration}
+                      {isEnglish ? `EGP / ${englishPackages[pkg.id].duration}` : `ج.م / ${pkg.duration}`}
                     </span>
                   </div>
 
                   <ul className="mt-8 flex-1 space-y-3.5">
-                    {FEATURES[pkg.id].map((feature) => (
+                    {(isEnglish ? englishPackages[pkg.id].features : FEATURES[pkg.id]).map((feature) => (
                       <li key={feature} className="flex items-start gap-3 text-sm text-bone/75">
                         <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-gold-500/15 text-gold-300">
                           <Check size={12} strokeWidth={3.5} />
@@ -144,7 +168,7 @@ export default function Packages() {
                         : "border border-gold-500/40 text-gold-300 hover:bg-gold-500 hover:text-coal-950"
                     }`}
                   >
-                    اشترك في {pkg.title}
+                    {isEnglish ? `Choose ${englishPackages[pkg.id].title}` : `اشترك في ${pkg.title}`}
                   </button>
                 </article>
               </Reveal>
@@ -154,8 +178,9 @@ export default function Packages() {
 
         <Reveal delay={0.3}>
           <p className="mt-8 text-center text-[11px] font-semibold leading-6 text-bone/35 sm:mt-10">
-            * الأسعار بالجنيه المصري — بإمكانك الترقية لباقة أطول في أي وقت وخصم
-            قيمة اشتراكك الحالي.
+            {isEnglish
+              ? "* Prices are in Egyptian pounds. Upgrade to a longer plan at any time."
+              : "* الأسعار بالجنيه المصري — بإمكانك الترقية لباقة أطول في أي وقت وخصم قيمة اشتراكك الحالي."}
           </p>
         </Reveal>
       </div>

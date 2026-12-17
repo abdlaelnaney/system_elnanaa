@@ -197,11 +197,23 @@ export default function FoodsLibrary({ headers }: { headers: Record<string, stri
                 <span className="order-first text-center text-[10px] font-bold text-bone/45 sm:order-none sm:text-[11px]">
                   {food.category}
                 </span>
-                <span className="text-center text-sm font-black text-gold-300">{food.kcal}</span>
-                <span className="text-center text-xs font-bold text-bone/60">{food.protein}</span>
-                <span className="text-center text-xs font-bold text-bone/60">{food.carbs}</span>
+                <span className="text-center text-sm font-black text-gold-300">
+                  <span className="mb-0.5 block text-[9px] font-bold text-bone/40 lg:hidden">سعرات / 100جم</span>
+                  {food.kcal}
+                </span>
+                <span className="text-center text-xs font-bold text-bone/60">
+                  <span className="mb-0.5 block text-[9px] font-bold text-bone/40 lg:hidden">بروتين</span>
+                  {food.protein}
+                </span>
+                <span className="text-center text-xs font-bold text-bone/60">
+                  <span className="mb-0.5 block text-[9px] font-bold text-bone/40 lg:hidden">كارب</span>
+                  {food.carbs}
+                </span>
                 <span className="flex items-center justify-center gap-1.5">
-                  <span className="text-xs font-bold text-bone/60">{food.fats}</span>
+                  <span className="text-center text-xs font-bold text-bone/60">
+                    <span className="mb-0.5 block text-[9px] font-bold text-bone/40 lg:hidden">دهون</span>
+                    {food.fats}
+                  </span>
                   <button
                     onClick={() => openEdit(food)}
                     className="grid h-7 w-7 place-items-center rounded-lg border border-white/10 text-bone/40 transition hover:border-gold-500/50 hover:text-gold-300"

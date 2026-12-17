@@ -101,6 +101,9 @@ export const MUSCLE_GROUPS = [
   "تراي",
   "بطن",
   "كارديو",
+  "Warm-up",
+  "Mobility & Flexibility",
+  "Disc Injury / Back-Friendly",
 ] as const;
 
 export const FOOD_CATEGORIES = [

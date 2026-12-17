@@ -5,6 +5,7 @@ import { resolveUpload } from "@/lib/plans";
 import { animate, motion } from "framer-motion";
 import { CalendarDays, ChevronsLeftRight, Maximize2, TrendingDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useUiLanguage } from "@/lib/ui-language";
 import Reveal from "./Reveal";
 import TransformationModal from "./TransformationModal";
 
@@ -18,6 +19,7 @@ function CompareCard({
   index: number;
   onOpen: () => void;
 }) {
+  const isEnglish = useUiLanguage() === "en";
   const [pos, setPos] = useState(78);
   const [dragging, setDragging] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -81,24 +83,24 @@ function CompareCard({
           {/* صورة "بعد" كطبقة أساسية */}
           <img
             src={resolveUpload(row.afterImage)}
-            alt={`${row.clientName} — بعد التحوّل`}
+            alt={`${row.clientName} — ${isEnglish ? "after transformation" : "بعد التحوّل"}`}
             draggable={false}
             className="absolute inset-0 h-full w-full object-cover"
           />
           {/* صورة "قبل" مقصوصة حسب موضع الفاصل */}
           <img
             src={resolveUpload(row.beforeImage)}
-            alt={`${row.clientName} — قبل التحوّل`}
+            alt={`${row.clientName} — ${isEnglish ? "before transformation" : "قبل التحوّل"}`}
             draggable={false}
             className="absolute inset-0 h-full w-full object-cover"
             style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}
           />
 
           <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-coal-950/75 px-3.5 py-1.5 text-[11px] font-black text-bone backdrop-blur-sm">
-            بعد
+            {isEnglish ? "After" : "بعد"}
           </span>
           <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-gold-500/90 px-3.5 py-1.5 text-[11px] font-black text-coal-950">
-            قبل
+            {isEnglish ? "Before" : "قبل"}
           </span>
 
           {/* الفاصل */}
@@ -125,7 +127,7 @@ function CompareCard({
             className="absolute bottom-3.5 left-1/2 inline-flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/20 bg-coal-950/70 px-4 py-2 text-[10px] font-black whitespace-nowrap text-bone backdrop-blur-md transition-all duration-300 hover:border-gold-400 hover:bg-gold-500 hover:text-coal-950 sm:bottom-4 sm:gap-2 sm:px-5 sm:py-2.5 sm:text-[11px]"
           >
             <Maximize2 size={12} className="shrink-0" />
-            عرض القصة كاملة
+            {isEnglish ? "View full story" : "عرض القصة كاملة"}
           </button>
         </div>
 
@@ -154,7 +156,7 @@ function CompareCard({
             <p className="mt-3 flex-1 text-[11px] leading-6 text-bone/55 sm:mt-4 sm:text-xs sm:leading-7">
               “{row.story.length > 92 ? `${row.story.slice(0, 92)}…` : row.story}”
               <span className="mt-1 block text-[10px] font-black text-gold-400/70">
-                اضغط لعرض القصة كاملة ←
+                {isEnglish ? "Select to read the full story →" : "اضغط لعرض القصة كاملة ←"}
               </span>
             </p>
           )}
@@ -169,6 +171,7 @@ export default function Transformations({
 }: {
   initial: TransformationRow[];
 }) {
+  const isEnglish = useUiLanguage() === "en";
   const [rows, setRows] = useState<TransformationRow[]>(initial);
   const [selected, setSelected] = useState<TransformationRow | null>(null);
   const [loading, setLoading] = useState(false);
@@ -198,15 +201,15 @@ export default function Transformations({
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <Reveal className="mx-auto max-w-2xl text-center">
           <span className="text-[11px] font-black tracking-[0.25em] text-gold-400 sm:text-xs sm:tracking-[0.35em]">
-            02 — قصص نجاح حقيقية
+            {isEnglish ? "02 — Real client stories" : "02 — قصص نجاح حقيقية"}
           </span>
           <h2 className="mt-4 text-3xl font-black leading-tight sm:mt-5 sm:text-4xl lg:text-5xl xl:text-6xl">
-            تحوّلات <span className="gold-gradient-text">تتحدث عن نفسها</span>
+            {isEnglish ? <>Transformations <span className="gold-gradient-text">that speak for themselves</span></> : <>تحوّلات <span className="gold-gradient-text">تتحدث عن نفسها</span></>}
           </h2>
           <p className="mt-4 text-[13px] leading-7 text-bone/60 sm:mt-5 sm:text-sm sm:leading-8 lg:text-base">
-            اسحب الفاصل يميناً وشمالاً لترى الفرق — واضغط على أي بطاقة لعرض
-            التفاصيل الكاملة: الصور بحجم أكبر، الوزن، نسبة الدهون والعضلات، وقصة
-            النجاح كاملة.
+            {isEnglish
+              ? "Drag the divider to compare progress, or select a card to view the full story and measurements."
+              : "اسحب الفاصل يميناً وشمالاً لترى الفرق — واضغط على أي بطاقة لعرض التفاصيل الكاملة: الصور بحجم أكبر، الوزن، نسبة الدهون والعضلات، وقصة النجاح كاملة."}
           </p>
         </Reveal>
 

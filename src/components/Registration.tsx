@@ -2,6 +2,8 @@
 
 import { PACKAGE_OPTIONS } from "@/lib/calories";
 import { compressImage, readAsDataUrl } from "@/lib/image";
+import { useUiLanguage } from "@/lib/ui-language";
+import Link from "next/link";
 import {
   BadgeCheck,
   Camera,
@@ -50,6 +52,7 @@ async function toDataUrl(file: File): Promise<string> {
 }
 
 export default function Registration() {
+  const isEnglish = useUiLanguage() === "en";
   const [packageId, setPackageId] = useState<string>("transform");
   const [paymentMethod, setPaymentMethod] = useState<string>("instapay");
   const [trainingType, setTrainingType] = useState<"floor" | "online">("floor");
@@ -59,13 +62,16 @@ export default function Registration() {
   const floorPackage = PACKAGE_OPTIONS.find((pkg) => pkg.id === floorPackageId);
   const paid = Math.max(0, Number(paidAmount) || 0);
   const [remainingOverride, setRemainingOverride] = useState("");
+  const [hasChronicCondition, setHasChronicCondition] = useState<"yes" | "no">("no");
   const calculatedRemaining = Math.max(0, (floorPackage?.price ?? 0) - paid);
   const floorRemaining = remainingDue === "yes"
-    ? Math.max(0, Number(remainingOverride) || calculatedRemaining)
+    ? Math.max(0, remainingOverride === "" ? calculatedRemaining : Number(remainingOverride) || 0)
     : 0;
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [clientId, setClientId] = useState<number | null>(null);
+  const [submittedPhone, setSubmittedPhone] = useState("");
   const [formKey, setFormKey] = useState(0);
 
   const [inbody, setInbody] = useState<File | null>(null);
@@ -115,6 +121,7 @@ export default function Registration() {
       data.set("paidAmount", trainingType === "floor" ? String(paid) : "0");
       data.set("remainingAmount", trainingType === "floor" ? String(floorRemaining) : "0");
       data.set("remainingDue", remainingDue);
+      data.set("hasChronicCondition", hasChronicCondition);
       if (trainingType === "floor" && (!inbody || !photos.frontPhoto || !photos.sidePhoto || !photos.backPhoto)) {
         setError("تسجيل Floor يتطلب صورة InBody و3 صور للجسم بوضوح");
         setStatus("error");
@@ -140,6 +147,8 @@ export default function Registration() {
         return;
       }
       setMessage(json.message);
+      setClientId(Number(json.clientId));
+      setSubmittedPhone(String(data.get("phone") ?? ""));
       setStatus("done");
     } catch {
       setError("تعذّر إرسال الطلب، تحقق من الإنترنت وحاول مجدداً");
@@ -150,6 +159,14 @@ export default function Registration() {
   function reset() {
     setStatus("idle");
     setInbody(null);
+    setPaymentReceipt(null);
+    setPaymentReceiptPreview(null);
+    setHasChronicCondition("no");
+    setClientId(null);
+    setSubmittedPhone("");
+    setRemainingDue("no");
+    setRemainingOverride("");
+    setPaidAmount("");
     setFormKey((k) => k + 1);
     (Object.keys(photos) as PhotoKey[]).forEach((k) => handlePhoto(k, null));
     formRef.current?.reset();
@@ -165,18 +182,38 @@ export default function Registration() {
             <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-gold-500/15 text-gold-300 shadow-[0_0_50px_-10px_rgba(217,164,65,0.6)]">
               <BadgeCheck size={40} />
             </span>
-            <h3 className="mt-7 text-2xl font-black leading-relaxed">{message}</h3>
+            <h3 className="mt-7 text-2xl font-black leading-relaxed">
+              {isEnglish ? "Your registration was received successfully." : message}
+            </h3>
             <p className="mt-4 text-sm leading-8 text-bone/60">
-              {trainingType === "floor"
+              {isEnglish
+                ? trainingType === "floor"
+                  ? "Your gym-floor registration has been recorded. Confirm the package and balance with your coach."
+                  : "Keep your transfer receipt. Your coach will review and activate your subscription."
+                : trainingType === "floor"
                 ? "تم تسجيل طلب الاشتراك داخل الجيم. سيتم تأكيد الباقة والمبلغ المتبقي مباشرة مع الكابتن."
                 : "احتفظ بلقطة شاشة من إيصال الدفع — سيتم مراجعة طلبك وتفعيل اشتراكك بعد تأكيد التحويل مباشرة."}
             </p>
+            {clientId && (
+              <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                <p className="text-xs font-bold text-bone/60">
+                  {isEnglish ? "Your client ID" : "رقم المتدرب الخاص بك"}
+                </p>
+                <p className="mt-1 text-2xl font-black text-gold-300" dir="ltr">#{clientId}</p>
+                <Link
+                  href={`/dashboard?id=${clientId}&phone=${encodeURIComponent(submittedPhone)}`}
+                  className="mt-3 inline-flex rounded-full border border-gold-500/40 px-4 py-2 text-xs font-black text-gold-300"
+                >
+                  {isEnglish ? "Open client portal" : "الدخول إلى بوابة المتدرب"}
+                </Link>
+              </div>
+            )}
             <button
               onClick={reset}
               className="mt-8 inline-flex items-center gap-2 rounded-full border border-gold-500/40 px-7 py-3 text-sm font-black text-gold-300 transition-all duration-300 hover:bg-gold-500 hover:text-coal-950"
             >
               <RotateCcw size={16} />
-              تسجيل طلب جديد
+              {isEnglish ? "Register another client" : "تسجيل طلب جديد"}
             </button>
           </div>
         </div>
@@ -191,21 +228,26 @@ export default function Registration() {
       <div className="relative mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         <Reveal className="mx-auto max-w-2xl text-center">
           <span className="text-[11px] font-black tracking-[0.25em] text-gold-400 sm:text-xs sm:tracking-[0.35em]">
-            05 — نموذج الاشتراك
+            {isEnglish ? "05 — Registration" : "05 — نموذج الاشتراك"}
           </span>
           <h2 className="mt-4 text-3xl font-black leading-tight sm:mt-5 sm:text-4xl lg:text-5xl xl:text-6xl">
-            سجّل بياناتك و<span className="gold-gradient-text">ابدأ اليوم</span>
+            {isEnglish ? (
+              <>Enter your details and <span className="gold-gradient-text">start today</span></>
+            ) : (
+              <>سجّل بياناتك و<span className="gold-gradient-text">ابدأ اليوم</span></>
+            )}
           </h2>
           <p className="mt-4 text-[13px] leading-7 text-bone/60 sm:mt-5 sm:text-sm sm:leading-8 lg:text-base">
-            نموذج شامل يمكّن الكابتن من تصميم خطتك بدقة: بياناتك، تقرير InBody،
-            صور جسمك الحالية، ووسيلة الدفع المناسبة لك.
+            {isEnglish
+              ? "Share your profile, InBody report, progress photos and payment details so your coach can prepare your plan."
+              : "نموذج شامل يمكّن الكابتن من تصميم خطتك بدقة: بياناتك، تقرير InBody، صور جسمك الحالية، ووسيلة الدفع المناسبة لك."}
           </p>
         </Reveal>
 
         <div className="mx-auto mt-8 grid max-w-xl grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-coal-900/70 p-2">
           {([
-            ["floor", "متدرب Floor داخل الجيم"],
-            ["online", "متدرب أونلاين"],
+            ["floor", isEnglish ? "Gym Floor" : "متدرب Floor داخل الجيم"],
+            ["online", isEnglish ? "Online coaching" : "متدرب أونلاين"],
           ] as const).map(([key, label]) => (
             <button
               key={key}
@@ -228,38 +270,38 @@ export default function Registration() {
             <fieldset>
               <legend className="mb-4 flex items-center gap-2.5 text-base font-black sm:mb-5 sm:gap-3 sm:text-lg">
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gold-500/15 text-xs text-gold-300 sm:h-9 sm:w-9 sm:text-sm">1</span>
-                البيانات الشخصية
+                {isEnglish ? "Personal details" : "البيانات الشخصية"}
               </legend>
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
                 <div className="lg:col-span-2">
-                  <label className="mb-2 block text-xs font-bold text-bone/60">الاسم الكامل *</label>
-                  <input name="name" required minLength={2} className="field" placeholder="مثال: أحمد محمد علي" />
+                  <label className="mb-2 block text-xs font-bold text-bone/60">{isEnglish ? "Full name *" : "الاسم الكامل *"}</label>
+                  <input name="name" required minLength={2} className="field" placeholder={isEnglish ? "Your full name" : "مثال: أحمد محمد علي"} />
                 </div>
                 <div>
-                  <label className="mb-2 block text-xs font-bold text-bone/60">رقم الواتساب *</label>
+                  <label className="mb-2 block text-xs font-bold text-bone/60">{isEnglish ? "WhatsApp number *" : "رقم الواتساب *"}</label>
                   <input name="phone" required minLength={8} className="field" placeholder="01xxxxxxxxx" dir="ltr" />
                 </div>
                 <div>
-                  <label className="mb-2 block text-xs font-bold text-bone/60">السن *</label>
+                  <label className="mb-2 block text-xs font-bold text-bone/60">{isEnglish ? "Age *" : "السن *"}</label>
                   <input name="age" required type="number" min={5} max={100} className="field" placeholder="24" />
                 </div>
                 <div>
-                  <label className="mb-2 block text-xs font-bold text-bone/60">الوزن (كجم) *</label>
+                  <label className="mb-2 block text-xs font-bold text-bone/60">{isEnglish ? "Weight (kg) *" : "الوزن (كجم) *"}</label>
                   <input name="weight" required type="number" step="0.1" min={20} max={300} className="field" placeholder="85" />
                 </div>
                 <div>
-                  <label className="mb-2 block text-xs font-bold text-bone/60">الطول (سم) *</label>
+                  <label className="mb-2 block text-xs font-bold text-bone/60">{isEnglish ? "Height (cm) *" : "الطول (سم) *"}</label>
                   <input name="height" required type="number" min={90} max={230} className="field" placeholder="178" />
                 </div>
                 <div>
-                  <label className="mb-2 block text-xs font-bold text-bone/60">النوع *</label>
+                  <label className="mb-2 block text-xs font-bold text-bone/60">{isEnglish ? "Gender *" : "النوع *"}</label>
                   <select name="gender" className="field" defaultValue="male">
-                    <option value="male">ذكر</option>
-                    <option value="female">أنثى</option>
+                    <option value="male">{isEnglish ? "Male" : "ذكر"}</option>
+                    <option value="female">{isEnglish ? "Female" : "أنثى"}</option>
                   </select>
                 </div>
                 <div className="lg:col-span-2">
-                  <label className="mb-2 block text-xs font-bold text-bone/60">هدفك الرئيسي *</label>
+                  <label className="mb-2 block text-xs font-bold text-bone/60">{isEnglish ? "Main goal *" : "هدفك الرئيسي *"}</label>
                   <select name="goal" className="field" defaultValue="lose">
                     <option value="lose">تخسيس وحرق دهون</option>
                     <option value="maintain">الحفاظ على الوزن وتحسين الشكل</option>
@@ -273,7 +315,7 @@ export default function Registration() {
             <fieldset>
               <legend className="mb-4 flex items-center gap-2.5 text-base font-black sm:mb-5 sm:gap-3 sm:text-lg">
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gold-500/15 text-xs text-gold-300 sm:h-9 sm:w-9 sm:text-sm">2</span>
-                تقرير InBody وصور الجسم
+                {isEnglish ? "InBody report & body photos" : "تقرير InBody وصور الجسم"}
               </legend>
 
               <label className="group flex cursor-pointer items-start justify-between gap-3 rounded-2xl border border-dashed border-white/20 bg-white/[0.02] p-4 transition-all duration-300 hover:border-gold-500/50 hover:bg-gold-500/5 sm:items-center sm:gap-4 sm:px-5 sm:py-5">
@@ -385,6 +427,7 @@ export default function Registration() {
                   <div>
                     <label className="mb-2 block text-xs font-bold text-bone/60">دفعت فلوس كام *</label>
                     <input
+                      required
                       type="number"
                       min={0}
                       max={floorPackage?.price ?? 0}
@@ -392,16 +435,6 @@ export default function Registration() {
                       onChange={(e) => setPaidAmount(e.target.value)}
                       className="field text-center font-black tabular-nums"
                       placeholder="0"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-2 block text-xs font-bold text-bone/60">باقي فلوس كام</label>
-                    <input
-                      type="number"
-                      value={floorRemaining}
-                      readOnly={remainingDue !== "yes"}
-                      onChange={(e)=>remainingDue==="yes" && setRemainingOverride(e.target.value)}
-                      className="field text-center font-black tabular-nums text-gold-300"
                     />
                   </div>
                 </div>
@@ -416,6 +449,27 @@ export default function Registration() {
                     ))}
                   </div>
                 </div>
+                {remainingDue === "yes" ? (
+                  <div className="mt-3">
+                    <label className="mb-2 block text-xs font-bold text-bone/60">باقي كام؟</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={Math.max(0, (floorPackage?.price ?? 0) - paid)}
+                      required
+                      value={floorRemaining}
+                      onChange={(e) => setRemainingOverride(e.target.value)}
+                      className="field text-center font-black tabular-nums text-gold-300"
+                    />
+                    <p className="mt-1 text-[10px] text-bone/40">
+                      المبلغ محسوب تلقائياً: سعر الباقة ناقص المبلغ المدفوع، ويمكنك تعديله.
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mt-3 rounded-xl border border-emerald-400/20 bg-emerald-500/[0.05] px-3 py-2 text-[11px] font-bold text-emerald-200">
+                    لا يوجد مبلغ متبقٍ.
+                  </p>
+                )}
               </fieldset>
             )}
 
@@ -558,6 +612,69 @@ export default function Registration() {
             </>
             )}
 
+            <fieldset>
+              <legend className="mb-4 text-base font-black sm:text-lg">
+                التاريخ الطبي والأمراض المزمنة
+              </legend>
+              <label className="mb-3 block text-xs font-bold text-bone/60">
+                هل تعاني من أي أمراض مزمنة (مثل الضغط أو السكر)؟
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {(["yes", "no"] as const).map((answer) => (
+                  <button
+                    key={answer}
+                    type="button"
+                    onClick={() => setHasChronicCondition(answer)}
+                    className={`rounded-xl border py-3 text-xs font-black transition ${
+                      hasChronicCondition === answer
+                        ? "border-gold-500 bg-gold-500/15 text-gold-300"
+                        : "border-white/10 text-bone/55"
+                    }`}
+                  >
+                    {answer === "yes" ? "نعم" : "لا"}
+                  </button>
+                ))}
+              </div>
+              {hasChronicCondition === "yes" && (
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-2 block text-xs font-bold text-bone/60">
+                      المرض المزمن *
+                    </label>
+                    <input name="chronicDisease" required className="field" placeholder="مثال: الضغط أو السكر" />
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-xs font-bold text-bone/60">
+                      نوع السكر (إن وجد)
+                    </label>
+                    <select name="diabetesType" className="field" defaultValue="">
+                      <option value="">لا ينطبق</option>
+                      <option value="type1">النوع الأول</option>
+                      <option value="type2">النوع الثاني</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-xs font-bold text-bone/60">
+                      الأدوية التي تتناولها بالضبط *
+                    </label>
+                    <textarea name="medications" required rows={2} className="field resize-none" />
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-xs font-bold text-bone/60">
+                      منذ متى تعاني من المرض؟ *
+                    </label>
+                    <input name="diagnosisDuration" required className="field" placeholder="مثال: منذ 2020" />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="mb-2 block text-xs font-bold text-bone/60">
+                      رقم الطبيب المعالج المتابع معه *
+                    </label>
+                    <input name="doctorPhone" required className="field" dir="ltr" type="tel" />
+                  </div>
+                </div>
+              )}
+            </fieldset>
+
             {/* ملاحظات */}
             <div>
               <label className="mb-2 block text-xs font-bold text-bone/60">
@@ -585,11 +702,13 @@ export default function Registration() {
               {status === "sending" ? (
                 <>
                   <Loader2 size={20} className="animate-spin" />
-                  جارٍ حفظ التسجيل…
+                  {isEnglish ? "Submitting registration…" : "جارٍ حفظ التسجيل…"}
                 </>
               ) : (
                 <>
-                  {trainingType === "floor" ? "تأكيد اشتراك Floor" : "إرسال طلب الاشتراك"}
+                  {isEnglish
+                    ? trainingType === "floor" ? "Confirm gym registration" : "Submit online registration"
+                    : trainingType === "floor" ? "تأكيد اشتراك Floor" : "إرسال طلب الاشتراك"}
                   {trainingType === "floor" && floorPackage ? (
                     <span className="rounded-full bg-coal-950/15 px-3 py-1 text-xs">
                       متبقي {floorRemaining.toLocaleString("ar-EG")} ج.م

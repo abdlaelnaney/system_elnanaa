@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Cairo } from "next/font/google";
 import type { ReactNode } from "react";
+import LanguageSync from "@/components/LanguageSync";
 import "./globals.css";
 
 const cairo = Cairo({
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ar" dir="rtl" className={cairo.variable}>
       <body className="min-w-0 overflow-x-hidden bg-coal-950 text-bone antialiased">
+        <LanguageSync />
         <div className="noise-layer" aria-hidden />
         {children}
       </body>

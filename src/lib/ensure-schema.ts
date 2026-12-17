@@ -57,8 +57,12 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   notes text,
   status text NOT NULL DEFAULT 'pending',
   training_type text NOT NULL DEFAULT 'online',
-  paid_amount double precision NOT NULL DEFAULT 0,
-  remaining_amount double precision NOT NULL DEFAULT 0,
+  has_chronic_condition boolean NOT NULL DEFAULT false,
+  chronic_disease text,
+  diabetes_type text,
+  medications text,
+  diagnosis_duration text,
+  doctor_phone text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS foods (
@@ -151,6 +155,15 @@ CREATE TABLE IF NOT EXISTS intakes (
   front_photo text,
   side_photo text,
   back_photo text,
+  paid_amount double precision NOT NULL DEFAULT 0,
+  remaining_amount double precision NOT NULL DEFAULT 0,
+  remaining_due boolean NOT NULL DEFAULT false,
+  has_chronic_condition boolean NOT NULL DEFAULT false,
+  chronic_disease text,
+  diabetes_type text,
+  medications text,
+  diagnosis_duration text,
+  doctor_phone text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS checkins (
@@ -230,6 +243,18 @@ ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS remaining_amount double preci
 ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS payment_receipt text;
 ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS remaining_due boolean NOT NULL DEFAULT false;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS remaining_due boolean NOT NULL DEFAULT false;
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS has_chronic_condition boolean NOT NULL DEFAULT false;
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS chronic_disease text;
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS diabetes_type text;
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS medications text;
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS diagnosis_duration text;
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS doctor_phone text;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS has_chronic_condition boolean NOT NULL DEFAULT false;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS chronic_disease text;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS diabetes_type text;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS medications text;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS diagnosis_duration text;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS doctor_phone text;
 ALTER TABLE exercises ADD COLUMN IF NOT EXISTS video_url text;
 ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS intake_id integer;
 ALTER TABLE meal_logs ADD COLUMN IF NOT EXISTS meal_type text NOT NULL DEFAULT 'سناك';

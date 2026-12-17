@@ -1,7 +1,7 @@
 import { db } from "@/db";
-import { checkins, dietPlans, foods, intakes, mealLogs, recipes, workoutPlans } from "@/db/schema";
+import { checkins, dietPlans, exercises, foods, intakes, mealLogs, recipes, workoutPlans } from "@/db/schema";
 import { ensureSchema } from "@/lib/ensure-schema";
-import { and, desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,17 +48,64 @@ export async function GET(req: Request) {
       );
     }
 
-    const [dietPlan] = await db
+    let [dietPlan] = await db
       .select()
       .from(dietPlans)
-      .where(eq(dietPlans.clientName, intake.name))
+      .where(eq(dietPlans.intakeId, intake.id))
+      .orderBy(desc(dietPlans.createdAt))
       .limit(1);
+    if (!dietPlan) {
+      [dietPlan] = await db
+        .select()
+        .from(dietPlans)
+        .where(eq(dietPlans.clientName, intake.name))
+        .orderBy(desc(dietPlans.createdAt))
+        .limit(1);
+    }
 
-    const [workoutPlan] = await db
+    let [workoutPlan] = await db
       .select()
       .from(workoutPlans)
-      .where(eq(workoutPlans.clientName, intake.name))
+      .where(eq(workoutPlans.intakeId, intake.id))
+      .orderBy(desc(workoutPlans.createdAt))
       .limit(1);
+    if (!workoutPlan) {
+      [workoutPlan] = await db
+        .select()
+        .from(workoutPlans)
+        .where(eq(workoutPlans.clientName, intake.name))
+        .orderBy(desc(workoutPlans.createdAt))
+        .limit(1);
+    }
+    const exerciseRows = await db
+      .select({
+        id: exercises.id,
+        name: exercises.name,
+        muscleGroup: exercises.muscleGroup,
+        videoUrl: exercises.videoUrl,
+      })
+      .from(exercises);
+    const exerciseById = new Map(exerciseRows.map((exercise) => [exercise.id, exercise]));
+    const exerciseByName = new Map(exerciseRows.map((exercise) => [exercise.name.toLowerCase(), exercise]));
+    const clientWorkoutPlan = workoutPlan
+      ? {
+          ...workoutPlan,
+          days: workoutPlan.days.map((day) => ({
+            ...day,
+            entries: day.entries.map((entry) => {
+              const libraryExercise =
+                (entry.exerciseId ? exerciseById.get(entry.exerciseId) : undefined) ??
+                exerciseByName.get(entry.name.toLowerCase());
+              return {
+                ...entry,
+                name: libraryExercise?.name ?? entry.name,
+                muscleGroup: libraryExercise?.muscleGroup ?? entry.muscleGroup,
+                videoUrl: libraryExercise?.videoUrl ?? null,
+              };
+            }),
+          })),
+        }
+      : null;
 
     const followups = await db
       .select()
@@ -107,7 +154,7 @@ export async function GET(req: Request) {
       data: {
         intake,
         dietPlan: dietPlan ?? null,
-        workoutPlan: workoutPlan ?? null,
+        workoutPlan: clientWorkoutPlan,
         checkins: followups,
         unlocked,
         unlockReason:

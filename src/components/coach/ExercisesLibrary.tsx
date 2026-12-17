@@ -16,6 +16,9 @@ const MUSCLE_COLORS: Record<string, string> = {
   تراي: "border-cyan-400/30 bg-cyan-500/10 text-cyan-200",
   بطن: "border-orange-400/30 bg-orange-500/10 text-orange-200",
   كارديو: "border-lime-400/30 bg-lime-500/10 text-lime-200",
+  "Warm-up": "border-orange-400/30 bg-orange-500/10 text-orange-200",
+  "Mobility & Flexibility": "border-teal-400/30 bg-teal-500/10 text-teal-200",
+  "Disc Injury / Back-Friendly": "border-blue-400/30 bg-blue-500/10 text-blue-200",
 };
 
 export default function ExercisesLibrary({ headers }: { headers: Record<string, string> }) {
@@ -237,7 +240,7 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
             </div>
           </div>
           <div>
-            <label className="mb-1.5 block text-[11px] font-bold text-bone/60">رابط فيديو التمرين المحلي (اختياري)</label>
+            <label className="mb-1.5 block text-[11px] font-bold text-bone/60">رابط فيديو التمرين (YouTube / Shorts أو رابط مباشر MP4)</label>
             <input
               type="url"
               value={form.videoUrl}
@@ -246,6 +249,16 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
               placeholder="/videos/exercise.mp4"
               dir="ltr"
             />
+            {form.videoUrl && (() => {
+              const source = parseVideoUrl(form.videoUrl);
+              return source.type === "youtube" ? (
+                <iframe src={getEmbedUrl(source.videoId)} title="معاينة فيديو التمرين" allow="autoplay; fullscreen" allowFullScreen className="mt-3 aspect-video w-full rounded-xl border border-white/10 bg-black" />
+              ) : source.type === "direct" ? (
+                <video src={source.url} controls playsInline preload="metadata" className="mt-3 aspect-video w-full rounded-xl bg-black object-contain" />
+              ) : (
+                <p className="mt-3 text-[10px] font-bold text-amber-200">رابط الفيديو غير مدعوم؛ استخدم YouTube أو MP4/WebM.</p>
+              );
+            })()}
           </div>
           {error && (
             <div className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2 text-[11px] font-bold text-red-200">
@@ -276,7 +289,7 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
         open={Boolean(playingVideo)}
         onClose={() => setPlayingVideo(null)}
         title={playingVideo?.name ?? "فيديو التمرين"}
-        subtitle="مشغل داخلي — بدون YouTube"
+        subtitle="تشغيل داخل النظام — YouTube مضمّن أو ملف مباشر"
         wide
       >
         {playingVideo?.videoUrl ? (

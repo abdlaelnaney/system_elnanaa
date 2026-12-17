@@ -37,6 +37,12 @@ export async function POST(req: Request) {
     const remainingAmount = Number(body.remainingAmount ?? 0);
     const remainingDue = Boolean(body.remainingDue);
     const floorPackageId = String(body.floorPackageId ?? "starter");
+    const hasChronicCondition = Boolean(body.hasChronicCondition);
+    const chronicDisease = String(body.chronicDisease ?? "").trim();
+    const diabetesType = String(body.diabetesType ?? "").trim();
+    const medications = String(body.medications ?? "").trim();
+    const diagnosisDuration = String(body.diagnosisDuration ?? "").trim();
+    const doctorPhone = String(body.doctorPhone ?? "").trim();
     const FLOOR_PRICES: Record<string, number> = { starter: 499, transform: 1350, elite: 2600 };
     const floorPrice = FLOOR_PRICES[floorPackageId] ?? 499;
     const floorPaid = trainingType === "floor" ? Math.min(floorPrice, Math.max(0, paidAmount)) : 0;
@@ -58,6 +64,11 @@ export async function POST(req: Request) {
       return Response.json({ ok: false, error: "عدد أيام التمرين بين 1 و 7" }, { status: 400 });
     if (!Object.keys(ACTIVITY_LABELS).includes(activityLevel))
       return Response.json({ ok: false, error: "برجاء اختيار مستوى النشاط" }, { status: 400 });
+    if (
+      hasChronicCondition &&
+      (!chronicDisease || !medications || !diagnosisDuration || !doctorPhone)
+    )
+      return Response.json({ ok: false, error: "برجاء استكمال بيانات الحالة الصحية والأدوية والطبيب" }, { status: 400 });
 
     const { base, adjustedTarget, macros } = assessIntake({
       age: Math.round(age),
@@ -101,6 +112,12 @@ export async function POST(req: Request) {
         paidAmount: floorPaid,
         remainingAmount: floorRemaining,
         remainingDue,
+        hasChronicCondition,
+        chronicDisease: hasChronicCondition ? chronicDisease : null,
+        diabetesType: hasChronicCondition && diabetesType ? diabetesType : null,
+        medications: hasChronicCondition ? medications : null,
+        diagnosisDuration: hasChronicCondition ? diagnosisDuration : null,
+        doctorPhone: hasChronicCondition ? doctorPhone : null,
       })
       .returning();
 

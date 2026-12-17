@@ -2,6 +2,7 @@
 
 import { ChevronDown, HelpCircle } from "lucide-react";
 import { useState } from "react";
+import { useUiLanguage } from "@/lib/ui-language";
 import Reveal from "./Reveal";
 
 const FAQS = [
@@ -34,6 +35,17 @@ const FAQS = [
 /** الأسئلة الشائعة — أكورديون تفاعلي */
 export default function Faq() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const isEnglish = useUiLanguage() === "en";
+  const faqs = isEnglish
+    ? [
+        { q: "Is the nutrition plan restrictive?", a: "No. Your plan is based on your calorie targets and includes flexible food alternatives. The goal is a sustainable routine, not deprivation." },
+        { q: "Do I need gym equipment?", a: "Your workout plan is tailored to the equipment available to you, whether you train at a gym or at home." },
+        { q: "How soon will I see results?", a: "Early progress may appear within a few weeks. Results vary based on consistency and individual factors." },
+        { q: "Can my plan be adjusted?", a: "Yes. Your coach can adjust your plan based on your weekly check-ins and progress." },
+        { q: "What if I have an injury or health condition?", a: "Share your condition in the registration form. Your coach can adapt training; consult a qualified clinician for medical advice." },
+        { q: "How do I pay and view my plan?", a: "Online registration supports InstaPay and Vodafone Cash. Once activated, your plans appear in the client portal." },
+      ]
+    : FAQS;
 
   return (
     <section id="faq" className="relative overflow-hidden py-20 sm:py-24 lg:py-32">
@@ -44,30 +56,30 @@ export default function Faq() {
           <Reveal>
             <div className="section-frame pt-5">
               <span className="text-[11px] font-black tracking-[0.25em] text-gold-400 sm:text-xs">
-                06 — الأسئلة الشائعة
+                {isEnglish ? "06 — Frequently asked questions" : "06 — الأسئلة الشائعة"}
               </span>
             </div>
             <h2 className="mt-5 text-3xl font-black leading-tight sm:text-4xl lg:text-5xl">
-              أسئلتكم <span className="gold-gradient-text">وإجاباتنا</span>
+              {isEnglish ? <>Questions <span className="gold-gradient-text"> & answers</span></> : <>أسئلتكم <span className="gold-gradient-text">وإجاباتنا</span></>}
             </h2>
             <p className="mt-4 text-[13px] leading-7 text-bone/60 sm:text-sm">
-              لم تجد سؤالك؟ راسل الكابتن على واتساب وسيرد عليك مباشرة.
+              {isEnglish ? "Didn't find your answer? Message the coach on WhatsApp." : "لم تجد سؤالك؟ راسل الكابتن على واتساب وسيرد عليك مباشرة."}
             </p>
             <a
-              href="https://wa.me/+201015556862"
+              href="https://wa.me/201009611266"
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="mt-6 inline-flex items-center gap-2 rounded-full border border-gold-500/40 px-6 py-3 text-xs font-black text-gold-300 transition hover:bg-gold-500 hover:text-coal-950"
             >
               <HelpCircle size={15} />
-              اسأل عبر واتساب
+              {isEnglish ? "Ask on WhatsApp" : "اسأل عبر واتساب"}
             </a>
           </Reveal>
         </div>
 
         <Reveal delay={0.1}>
           <div className="space-y-3">
-            {FAQS.map((faq, i) => {
+            {faqs.map((faq, i) => {
               const open = openIndex === i;
               return (
                 <div

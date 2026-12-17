@@ -314,6 +314,9 @@ export const EXERCISE_SEED: ExerciseSeed[] = [
   ["Cable Pushdown","تراي"],["Rope Pushdown","تراي"],["Overhead Dumbbell Extension","تراي"],["Overhead Cable Extension","تراي"],["Kickback","تراي"],["Bench Dip","تراي"],["Close-grip Bench Press","تراي"],["Skull Crusher","تراي"],
   ["Crunch","بطن"],["Sit-up","بطن"],["Hanging Leg Raise","بطن"],["Floor Leg Raise","بطن"],["Cable Crunch","بطن"],["Bicycle Crunch","بطن"],["Plank","بطن"],["Side Plank","بطن"],["Ab Wheel Rollout","بطن"],["Knee Raise","بطن"],
   ["Treadmill Running","كارديو"],["Incline Treadmill Walk","كارديو"],["Stationary Bike","كارديو"],["Elliptical","كارديو"],["Jump Rope","كارديو"],["Burpee","كارديو"],["HIIT Sprint","كارديو"],
+  ["Arm Circles","Warm-up"],["Bodyweight Squat","Warm-up"],["World's Greatest Stretch","Warm-up"],
+  ["Cat-Cow Stretch","Mobility & Flexibility"],["90/90 Hip Switch","Mobility & Flexibility"],["Thoracic Rotation","Mobility & Flexibility"],
+  ["Bird Dog","Disc Injury / Back-Friendly"],["Dead Bug","Disc Injury / Back-Friendly"],["McGill Curl-Up","Disc Injury / Back-Friendly"],
 ];
 
 export const TRANSFORMATION_SEED = [

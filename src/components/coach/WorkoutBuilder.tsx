@@ -114,6 +114,7 @@ export default function WorkoutBuilder({
         body: JSON.stringify({
           clientName,
           dietPlanId,
+          intakeId: intakeId ?? null,
           days: days.map((d) => ({ title: d.title, entries: d.entries })),
           notes,
         }),

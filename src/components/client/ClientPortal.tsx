@@ -21,9 +21,13 @@ import {
   TrendingDown,
   UtensilsCrossed,
   Dumbbell,
+  Video,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { FoodPicker } from "../coach/pickers";
+import { getEmbedUrl, parseVideoUrl } from "@/lib/video";
+import { useUiLanguage } from "@/lib/ui-language";
 
 interface ClientData {
   intake: IntakeRow;
@@ -46,6 +50,7 @@ const STATUS_LABELS: Record<string, { label: string; classes: string }> = {
 };
 
 export default function ClientPortal() {
+  const isEnglish = useUiLanguage() === "en";
   const [id, setId] = useState("");
   const [phone, setPhone] = useState("");
   const [data, setData] = useState<ClientData | null>(null);
@@ -68,6 +73,7 @@ export default function ClientPortal() {
   const [logMsg, setLogMsg] = useState<{ tone: "gold" | "green"; text: string } | null>(null);
   const [todayChoiceOpen, setTodayChoiceOpen] = useState(false);
   const [mealType, setMealType] = useState<"فطار"|"غداء"|"عشاء"|"سناك">("فطار");
+  const [playingExercise, setPlayingExercise] = useState<{ name: string; videoUrl: string | null } | null>(null);
 
   const load = useCallback(async (rawId: string | number, rawPhone: string) => {
     try {
@@ -224,20 +230,20 @@ export default function ClientPortal() {
               <LogIn size={22} />
             </span>
             <div>
-              <h2 className="text-base font-black sm:text-lg">بوابة العميل</h2>
-              <p className="text-[11px] text-bone/45">ادخل برقم المتدرب ورقم هاتفك</p>
+              <h2 className="text-base font-black sm:text-lg">{isEnglish ? "Client portal" : "بوابة العميل"}</h2>
+              <p className="text-[11px] text-bone/45">{isEnglish ? "Sign in with your client ID and phone" : "ادخل برقم المتدرب ورقم هاتفك"}</p>
             </div>
           </div>
 
           <form onSubmit={login} className="mt-6 space-y-4">
             <div>
-              <label className="mb-1.5 block text-[11px] font-bold text-bone/60">رقم المتدرب *</label>
+              <label className="mb-1.5 block text-[11px] font-bold text-bone/60">{isEnglish ? "Client ID *" : "رقم المتدرب *"}</label>
               <input required value={id} onChange={(e) => setId(e.target.value)}
                 className="field text-center text-lg font-black tabular-nums" placeholder="#12" dir="ltr" />
-              <p className="mt-1.5 text-[10px] text-bone/40">تحصل عليه بعد التسجيل أو من الكابتن</p>
+              <p className="mt-1.5 text-[10px] text-bone/40">{isEnglish ? "Provided after registration or by your coach" : "تحصل عليه بعد التسجيل أو من الكابتن"}</p>
             </div>
             <div>
-              <label className="mb-1.5 block text-[11px] font-bold text-bone/60">رقم الهاتف المسجّل *</label>
+              <label className="mb-1.5 block text-[11px] font-bold text-bone/60">{isEnglish ? "Registered phone number *" : "رقم الهاتف المسجّل *"}</label>
               <input required value={phone} onChange={(e) => setPhone(e.target.value)}
                 className="field" placeholder="01xxxxxxxxx" dir="ltr" />
             </div>
@@ -249,14 +255,16 @@ export default function ClientPortal() {
             <button type="submit" disabled={loading}
               className="btn-shine flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-l from-gold-300 to-gold-600 py-3.5 text-sm font-black text-coal-950 disabled:opacity-60">
               {loading ? <Loader2 size={16} className="animate-spin" /> : <LogIn size={16} />}
-              {loading ? "جارٍ التحقق…" : "دخول"}
+              {loading ? (isEnglish ? "Signing in…" : "جارٍ التحقق…") : (isEnglish ? "Sign in" : "دخول")}
             </button>
           </form>
 
           <div className="mt-6 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-4 text-[11px] leading-6 text-bone/50">
-            <span className="font-black text-gold-300">لم تسجّل بعد؟</span>{" "}
-            <a href="/#register" className="font-black text-gold-300 underline underline-offset-2">اكمل التسجيل أولاً</a>{" "}
-            واحصل على رقم المتدرب الخاص بك.
+            <span className="font-black text-gold-300">{isEnglish ? "New here?" : "لم تسجّل بعد؟"}</span>{" "}
+            <Link href="/#register" className="font-black text-gold-300 underline underline-offset-2">
+              {isEnglish ? "Register first" : "اكمل التسجيل أولاً"}
+            </Link>{" "}
+            {isEnglish ? "to receive your client ID." : "واحصل على رقم المتدرب الخاص بك."}
           </div>
         </div>
       </div>
@@ -290,7 +298,7 @@ export default function ClientPortal() {
       <div className="rounded-[1.75rem] border border-gold-500/25 bg-gradient-to-b from-gold-500/[0.1] to-coal-900/70 p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <span className="text-[10px] font-black tracking-widest text-gold-400">بوابة المتدرب #{intake.id}</span>
+            <span className="text-[10px] font-black tracking-widest text-gold-400">{isEnglish ? "Client portal" : "بوابة المتدرب"} #{intake.id}</span>
             <h1 className="mt-1.5 text-2xl font-black sm:text-3xl">{intake.name}</h1>
             <p className="mt-1.5 text-[11px] font-bold text-bone/50">
               {goalLabel} • {intake.age} سنة • {intake.height}سم / {intake.weight}كجم • {intake.trainingDays} أيام تدريب
@@ -305,7 +313,7 @@ export default function ClientPortal() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="flex items-center gap-2.5 text-base font-black">
             <Flame size={18} className="text-gold-400" />
-            تتبّعك اليومي
+            {isEnglish ? "Your daily tracking" : "تتبّعك اليومي"}
             <span className="text-[11px] font-bold text-bone/40">
               {new Intl.DateTimeFormat("ar-EG", { dateStyle: "full" }).format(new Date())}
             </span>
@@ -343,7 +351,7 @@ export default function ClientPortal() {
         {/* سجل اليوم */}
         <div className="mt-5 border-t border-white/[0.07] pt-4">
           <h3 className="text-xs font-black text-bone/60">
-            سجل وجبات اليوم ({data.todayLogs.length})
+            {isEnglish ? `Today's meal log (${data.todayLogs.length})` : `سجل وجبات اليوم (${data.todayLogs.length})`}
           </h3>
           {data.todayLogs.length === 0 ? (
             <p className="mt-3 rounded-xl border border-dashed border-white/10 px-4 py-5 text-center text-[11px] font-bold text-bone/35">
@@ -402,7 +410,7 @@ export default function ClientPortal() {
         <section className="rounded-[1.75rem] border border-white/10 bg-coal-900/70 p-5 sm:p-6">
           <h2 className="flex items-center gap-2.5 text-base font-black">
             <UtensilsCrossed size={18} className="text-gold-400" />
-            نظامك الغذائي
+            {isEnglish ? "Your nutrition plan" : "نظامك الغذائي"}
             {totals && (
               <span className="mr-auto rounded-full bg-gold-500/15 px-3 py-1 text-[10px] font-black text-gold-300">
                 {totals.calories} سعر
@@ -412,10 +420,12 @@ export default function ClientPortal() {
           {!data.dietPlan ? (
             data.unlocked ? (
               <div className="mt-4 rounded-2xl border border-gold-500/25 bg-gold-500/[0.06] p-4">
-                <h3 className="text-sm font-black text-gold-300">هتاكل إيه النهاردة؟</h3>
-                <p className="mt-2 text-[11px] leading-6 text-bone/55">اختَر الوجبة واختَر من مكتبة الأكل أو الوصفات وحدد الكمية؛ يخصم المتبقي فوراً.</p>
+                <h3 className="text-sm font-black text-gold-300">{isEnglish ? "What will you eat today?" : "هتاكل إيه النهاردة؟"}</h3>
+                <p className="mt-2 text-[11px] leading-6 text-bone/55">
+                  {isEnglish ? "Choose a meal, food or recipe, and portion. Your remaining daily targets update immediately." : "اختَر الوجبة واختَر من مكتبة الأكل أو الوصفات وحدد الكمية؛ يخصم المتبقي فوراً."}
+                </p>
                 <button onClick={() => setTodayChoiceOpen(true)} className="btn-shine mt-4 w-full rounded-full bg-gradient-to-l from-gold-300 to-gold-600 py-3 text-xs font-black text-coal-950">
-                  اختار أكلك النهاردة
+                  {isEnglish ? "Choose today's meal" : "اختار أكلك النهاردة"}
                 </button>
               </div>
             ) : (
@@ -474,19 +484,29 @@ export default function ClientPortal() {
         <section className="rounded-[1.75rem] border border-white/10 bg-coal-900/70 p-5 sm:p-6">
           <h2 className="flex items-center gap-2.5 text-base font-black">
             <Dumbbell size={18} className="text-gold-400" />
-            برنامجك التدريبي
+            {isEnglish ? "Your workout plan" : "برنامجك التدريبي"}
           </h2>
           {!data.workoutPlan ? (
             <EmptyBox text="جدولك التدريبي قيد الإعداد — يظهر هنا بعد اعتماده من الكابتن." />
           ) : (
             <div className="mt-4 space-y-3">
-              {(data.workoutPlan.days as { title: string; entries: { name: string; muscleGroup: string; sets: number; reps: string }[] }[]).map((day, di) => (
+              {(data.workoutPlan.days as { title: string; entries: { name: string; muscleGroup: string; sets: number; reps: string; videoUrl?: string | null }[] }[]).map((day, di) => (
                 <div key={di} className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-3.5">
                   <h3 className="text-sm font-extrabold text-gold-300">{day.title}</h3>
                   <ul className="mt-2 space-y-1.5">
                     {day.entries.map((entry, ei) => (
                       <li key={ei} className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-bone/60">
-                        <span className="font-bold text-bone/85">{ei + 1}. {entry.name}</span>
+                        <span className="flex min-w-0 items-center gap-2 font-bold text-bone/85">
+                          <span className="truncate">{ei + 1}. {entry.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => setPlayingExercise({ name: entry.name, videoUrl: entry.videoUrl ?? null })}
+                            className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-white/10 text-bone/45 transition hover:border-gold-500/50 hover:text-gold-300"
+                            aria-label={`تشغيل فيديو ${entry.name}`}
+                          >
+                            <Video size={13} />
+                          </button>
+                        </span>
                         <span className="font-black text-gold-300/80">{entry.sets} × {entry.reps}</span>
                       </li>
                     ))}
@@ -502,7 +522,7 @@ export default function ClientPortal() {
       <section className="rounded-[1.75rem] border border-white/10 bg-coal-900/70 p-5 sm:p-6">
         <h2 className="flex items-center gap-2.5 text-base font-black">
           <CalendarCheck size={18} className="text-gold-400" />
-          متابعتك الأسبوعية
+          {isEnglish ? "Your weekly check-in" : "متابعتك الأسبوعية"}
         </h2>
         <p className="mt-1.5 text-[11px] text-bone/45">
           سجّل وزنك ونسبة التزامك الأسبوعية وأرسل أسئلتك — يرد عليك الكابتن شخصياً.
@@ -630,6 +650,59 @@ export default function ClientPortal() {
           void addLog({ kind: "recipe", recipeId: recipe.id, grams, mealType });
         }}
       />
+
+      {playingExercise && (
+        <div
+          className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-coal-950/85 p-3 backdrop-blur-sm sm:p-6"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setPlayingExercise(null);
+          }}
+        >
+          <section className="w-full max-w-3xl rounded-3xl border border-gold-500/30 bg-coal-900 p-4 shadow-2xl sm:p-6">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h3 className="text-base font-black">{playingExercise.name}</h3>
+              <button
+                type="button"
+                onClick={() => setPlayingExercise(null)}
+                className="grid h-9 w-9 place-items-center rounded-full border border-white/10 text-bone/60"
+                aria-label="إغلاق الفيديو"
+              >
+                ×
+              </button>
+            </div>
+            {(() => {
+              const source = parseVideoUrl(playingExercise.videoUrl);
+              if (source.type === "youtube") {
+                return (
+                  <iframe
+                    src={getEmbedUrl(source.videoId)}
+                    title={playingExercise.name}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                    allowFullScreen
+                    className="aspect-video w-full rounded-2xl bg-black"
+                  />
+                );
+              }
+              if (source.type === "direct") {
+                return (
+                  <video
+                    src={source.url}
+                    controls
+                    playsInline
+                    autoPlay
+                    className="aspect-video w-full rounded-2xl bg-black object-contain"
+                  />
+                );
+              }
+              return (
+                <p className="grid min-h-48 place-items-center rounded-2xl border border-dashed border-white/15 px-5 text-center text-sm font-bold text-bone/55">
+                  لم يُعيّن فيديو لهذا التمرين بعد.
+                </p>
+              );
+            })()}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

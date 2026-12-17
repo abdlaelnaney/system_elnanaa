@@ -70,6 +70,15 @@ async function doSeed() {
         .set({ name: EXERCISE_SEED[i][0], muscleGroup: EXERCISE_SEED[i][1] })
         .where(eq(exercises.id, seededExercises[i].id));
     }
+    const seededNames = new Set(
+      (await db.select({ name: exercises.name }).from(exercises)).map((row) => row.name),
+    );
+    const missingExercises = EXERCISE_SEED.filter(([name]) => !seededNames.has(name)).map(
+      ([name, muscleGroup]) => ({ name, muscleGroup, isCustom: false }),
+    );
+    if (missingExercises.length > 0) {
+      await db.insert(exercises).values(missingExercises);
+    }
   }
 
   if ((await count(transformations)) === 0) {

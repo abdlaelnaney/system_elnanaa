@@ -34,14 +34,20 @@ export default function ClientRequests({
 }) {
   const [subs, setSubs] = useState<SubscriptionRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   async function load() {
     try {
       const res = await fetch("/api/coach/subscriptions", { headers, cache: "no-store" });
       const json = await res.json();
-      if (json.ok) setSubs(json.data ?? []);
+      if (!res.ok || !json.ok) {
+        setLoadError(json.error ?? "تعذّر تحميل طلبات الاشتراك");
+        return;
+      }
+      setLoadError("");
+      setSubs(json.data ?? []);
     } catch {
-      /* تجاهل */
+      setLoadError("تعذّر الاتصال بالخادم أثناء تحميل طلبات الاشتراك");
     } finally {
       setLoading(false);
     }
@@ -52,13 +58,21 @@ export default function ClientRequests({
   }, []);
 
   async function setStatus(sub: SubscriptionRow, status: string) {
+    setLoadError("");
     setSubs((prev) => prev.map((s) => (s.id === sub.id ? { ...s, status } : s)));
-    await fetch("/api/coach/subscriptions", {
-      method: "PATCH",
-      headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ id: sub.id, status }),
-    });
-    load();
+    try {
+      const res = await fetch("/api/coach/subscriptions", {
+        method: "PATCH",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ id: sub.id, status }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error ?? "تعذّر تحديث حالة الاشتراك");
+      await load();
+    } catch (error) {
+      await load();
+      setLoadError(error instanceof Error ? error.message : "تعذّر تحديث حالة الاشتراك");
+    }
   }
 
   if (loading) return <LoadingGrid count={4} height="h-56" />;
@@ -75,6 +89,12 @@ export default function ClientRequests({
             {subs.length} طلب اشتراك — اضغط «احسب وأنشئ خطة» لتعبئة الحاسبة ببيانات العميل مباشرة
           </p>
         </div>
+
+        {loadError && (
+          <div role="alert" className="rounded-2xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-xs font-bold text-red-200">
+            {loadError}
+          </div>
+        )}
 
       </div>
 
@@ -155,6 +175,16 @@ export default function ClientRequests({
                     className="mt-3 block overflow-hidden rounded-xl border border-gold-500/30">
                     <img src={resolveUpload(sub.paymentReceipt)} alt="وصل التحويل" className="h-32 w-full object-contain" />
                   </a>
+                )}
+
+                {sub.hasChronicCondition && (
+                  <div className="mt-3 space-y-1.5 rounded-xl border border-amber-400/25 bg-amber-500/[0.06] p-3 text-[10px] leading-5 text-bone/65">
+                    <p className="font-black text-amber-200">التاريخ الطبي</p>
+                    <p>الحالة: <span className="font-bold text-bone/85">{sub.chronicDisease}{sub.diabetesType ? ` — ${sub.diabetesType === "type1" ? "النوع الأول" : "النوع الثاني"}` : ""}</span></p>
+                    <p>الأدوية: <span className="font-bold text-bone/85">{sub.medications}</span></p>
+                    <p>مدة الحالة: <span className="font-bold text-bone/85">{sub.diagnosisDuration}</span></p>
+                    <p>رقم الطبيب: <span className="font-bold text-bone/85" dir="ltr">{sub.doctorPhone}</span></p>
+                  </div>
                 )}
 
                 {uploads.length > 0 && (

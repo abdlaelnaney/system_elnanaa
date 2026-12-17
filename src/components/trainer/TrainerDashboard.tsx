@@ -237,9 +237,9 @@ function OverviewPanel({
             <p className="mt-3 text-[11px] font-semibold leading-6 text-bone/45">
               لا يوجد متدربون بعد — عند أول تسجيل ستظهر بياناته هنا فوراً.
               <br />
-              <a href="/#register" className="mt-1 inline-block font-black text-gold-300 underline underline-offset-2">
+              <Link href="/#register" className="mt-1 inline-block font-black text-gold-300 underline underline-offset-2">
                 افتح نموذج الاشتراك للتجربة ←
-              </a>
+              </Link>
             </p>
           </div>
         ) : (
