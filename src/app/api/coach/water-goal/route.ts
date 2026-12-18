@@ -29,7 +29,7 @@ export async function PATCH(req: Request) {
 
     const [row] = await db
       .update(intakes)
-      .set({ waterGoalLiters: Math.round(liters * 100) / 100 })
+      .set({ waterGoalLiters: Math.round(liters * 100) / 100, waterGoalSet: true })
       .where(eq(intakes.id, intakeId))
       .returning();
     if (!row) {

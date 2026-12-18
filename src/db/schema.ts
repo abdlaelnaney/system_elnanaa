@@ -129,6 +129,7 @@ export const intakes = pgTable("intakes", {
   /** هل حدّد المدرب الأهداف (سعرات + ماكروز) فعلاً؟ شرط فتح المكتبات للعميل */
   targetsConfirmed: boolean("targets_confirmed").notNull().default(false),
   waterGoalLiters: real("water_goal_liters").notNull().default(2.5),
+  waterGoalSet: boolean("water_goal_set").notNull().default(false),
   trainingType: text("training_type").notNull().default("floor"),
   floorPackageId: text("floor_package_id"),
   inbodyFile: text("inbody_file"),
@@ -307,6 +308,7 @@ export const dailyMealStates = pgTable(
     mealName: text("meal_name").notNull(),
     items: jsonb("items").$type<DietItem[]>().notNull(),
     completed: boolean("completed").notNull().default(false),
+    removed: boolean("removed").notNull().default(false),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

@@ -4,11 +4,13 @@ import {
   dailyWaterLogs,
   dietPlans,
   intakes,
+  workoutPlans,
 } from "@/db/schema";
 import type { DietItem } from "@/lib/plans";
 import { ensureSchema } from "@/lib/ensure-schema";
 import { getCairoDateKey } from "@/lib/date";
-import { and, eq } from "drizzle-orm";
+import { getWaterTargetCups, resolveWaterGoalLiters } from "@/lib/water";
+import { and, desc, eq } from "drizzle-orm";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -74,10 +76,50 @@ export async function POST(req: Request) {
 
     if (body?.action === "water") {
       const cups = Number(body.cups);
-      if (!Number.isInteger(cups) || cups < 0 || cups > 80) {
+      let [dietPlan] = await db
+        .select({ notes: dietPlans.notes })
+        .from(dietPlans)
+        .where(and(eq(dietPlans.intakeId, intake.id), eq(dietPlans.status, "confirmed")))
+        .orderBy(desc(dietPlans.createdAt))
+        .limit(1);
+      if (!dietPlan) {
+        [dietPlan] = await db
+          .select({ notes: dietPlans.notes })
+          .from(dietPlans)
+          .where(and(eq(dietPlans.clientName, intake.name), eq(dietPlans.status, "confirmed")))
+          .orderBy(desc(dietPlans.createdAt))
+          .limit(1);
+      }
+      let [workoutPlan] = await db
+        .select({ notes: workoutPlans.notes })
+        .from(workoutPlans)
+        .where(eq(workoutPlans.intakeId, intake.id))
+        .orderBy(desc(workoutPlans.createdAt))
+        .limit(1);
+      if (!workoutPlan) {
+        [workoutPlan] = await db
+          .select({ notes: workoutPlans.notes })
+          .from(workoutPlans)
+          .where(eq(workoutPlans.clientName, intake.name))
+          .orderBy(desc(workoutPlans.createdAt))
+          .limit(1);
+      }
+      const waterGoalLiters = resolveWaterGoalLiters({
+        liters: intake.waterGoalLiters,
+        manuallySet: intake.waterGoalSet,
+        notes: [dietPlan?.notes, workoutPlan?.notes, intake.dietPreferences],
+      });
+      const maxCups = getWaterTargetCups(waterGoalLiters);
+      const loggedDate = getCairoDateKey();
+      const [existingWaterLog] = await db
+        .select({ cups: dailyWaterLogs.cups })
+        .from(dailyWaterLogs)
+        .where(and(eq(dailyWaterLogs.intakeId, intakeId), eq(dailyWaterLogs.loggedDate, loggedDate)))
+        .limit(1);
+      const maxAllowed = Math.max(maxCups, existingWaterLog?.cups ?? 0);
+      if (!Number.isInteger(cups) || cups < 0 || cups > maxAllowed) {
         return Response.json({ ok: false, error: "عدد أكواب المياه غير صالح" }, { status: 400 });
       }
-      const loggedDate = getCairoDateKey();
       const [row] = await db
         .insert(dailyWaterLogs)
         .values({ intakeId, loggedDate, cups, updatedAt: new Date() })
@@ -87,6 +129,49 @@ export async function POST(req: Request) {
         })
         .returning();
       return Response.json({ ok: true, data: row });
+    }
+
+    if (body?.action === "restore") {
+      if (intake.status !== "active" || !intake.targetsConfirmed) {
+        return Response.json({ ok: false, error: "استعادة الخطة متاحة بعد تفعيل الاشتراك وتحديد الأهداف" }, { status: 403 });
+      }
+      const dietPlanId = Number(body.dietPlanId);
+      if (!Number.isInteger(dietPlanId) || dietPlanId <= 0) {
+        return Response.json({ ok: false, error: "الخطة الغذائية غير صالحة" }, { status: 400 });
+      }
+      let [plan] = await db
+        .select({ id: dietPlans.id })
+        .from(dietPlans)
+        .where(and(
+          eq(dietPlans.id, dietPlanId),
+          eq(dietPlans.intakeId, intake.id),
+          eq(dietPlans.status, "confirmed"),
+        ))
+        .limit(1);
+      if (!plan) {
+        [plan] = await db
+          .select({ id: dietPlans.id })
+          .from(dietPlans)
+          .where(and(
+            eq(dietPlans.id, dietPlanId),
+            eq(dietPlans.clientName, intake.name),
+            eq(dietPlans.status, "confirmed"),
+          ))
+          .limit(1);
+      }
+      if (!plan) {
+        return Response.json({ ok: false, error: "الخطة الغذائية غير موجودة لحسابك" }, { status: 404 });
+      }
+      await db
+        .delete(dailyMealStates)
+        .where(
+          and(
+            eq(dailyMealStates.intakeId, intake.id),
+            eq(dailyMealStates.dietPlanId, dietPlanId),
+            eq(dailyMealStates.loggedDate, getCairoDateKey()),
+          ),
+        );
+      return Response.json({ ok: true });
     }
 
     if (body?.action !== "meal") {
@@ -100,6 +185,7 @@ export async function POST(req: Request) {
     const mealKey = typeof body.mealKey === "string" ? body.mealKey.trim() : "";
     const mealName = typeof body.mealName === "string" ? body.mealName.trim() : "";
     const completed = body.completed;
+    const removed = body.removed === true;
     const items = parseItems(body.items);
     if (
       !Number.isInteger(dietPlanId) ||
@@ -109,6 +195,8 @@ export async function POST(req: Request) {
       mealName.length < 1 ||
       mealName.length > 120 ||
       typeof completed !== "boolean" ||
+      (body.removed !== undefined && typeof body.removed !== "boolean") ||
+      (removed && (completed || items?.length !== 0)) ||
       !items
     ) {
       return Response.json({ ok: false, error: "بيانات الوجبة غير صالحة" }, { status: 400 });
@@ -117,13 +205,21 @@ export async function POST(req: Request) {
     let [plan] = await db
       .select()
       .from(dietPlans)
-      .where(and(eq(dietPlans.id, dietPlanId), eq(dietPlans.intakeId, intake.id)))
+      .where(and(
+        eq(dietPlans.id, dietPlanId),
+        eq(dietPlans.intakeId, intake.id),
+        eq(dietPlans.status, "confirmed"),
+      ))
       .limit(1);
     if (!plan) {
       [plan] = await db
         .select()
         .from(dietPlans)
-        .where(and(eq(dietPlans.id, dietPlanId), eq(dietPlans.clientName, intake.name)))
+        .where(and(
+          eq(dietPlans.id, dietPlanId),
+          eq(dietPlans.clientName, intake.name),
+          eq(dietPlans.status, "confirmed"),
+        ))
         .limit(1);
     }
     if (!plan) {
@@ -148,6 +244,7 @@ export async function POST(req: Request) {
         mealName,
         items,
         completed,
+        removed,
         updatedAt: new Date(),
       })
       .onConflictDoUpdate({
@@ -157,7 +254,7 @@ export async function POST(req: Request) {
           dailyMealStates.loggedDate,
           dailyMealStates.mealKey,
         ],
-        set: { mealName, items, completed, updatedAt: new Date() },
+        set: { mealName, items, completed, removed, updatedAt: new Date() },
       })
       .returning();
     return Response.json({ ok: true, data: row });

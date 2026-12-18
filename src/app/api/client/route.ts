@@ -14,6 +14,7 @@ import {
 } from "@/db/schema";
 import { ensureSchema } from "@/lib/ensure-schema";
 import { getCairoDateKey } from "@/lib/date";
+import { resolveWaterGoalLiters } from "@/lib/water";
 import { and, desc, eq } from "drizzle-orm";
 
 export const runtime = "nodejs";
@@ -57,14 +58,14 @@ export async function GET(req: Request) {
     let [dietPlan] = await db
       .select()
       .from(dietPlans)
-      .where(eq(dietPlans.intakeId, intake.id))
+      .where(and(eq(dietPlans.intakeId, intake.id), eq(dietPlans.status, "confirmed")))
       .orderBy(desc(dietPlans.createdAt))
       .limit(1);
     if (!dietPlan) {
       [dietPlan] = await db
         .select()
         .from(dietPlans)
-        .where(eq(dietPlans.clientName, intake.name))
+        .where(and(eq(dietPlans.clientName, intake.name), eq(dietPlans.status, "confirmed")))
         .orderBy(desc(dietPlans.createdAt))
         .limit(1);
     }
@@ -83,6 +84,11 @@ export async function GET(req: Request) {
         .orderBy(desc(workoutPlans.createdAt))
         .limit(1);
     }
+    const waterGoalLiters = resolveWaterGoalLiters({
+      liters: intake.waterGoalLiters,
+      manuallySet: intake.waterGoalSet,
+      notes: [dietPlan?.notes, workoutPlan?.notes, intake.dietPreferences],
+    });
     const exerciseRows = await db
       .select({
         id: exercises.id,
@@ -187,6 +193,7 @@ export async function GET(req: Request) {
         intake,
         dietPlan: dietPlan ?? null,
         workoutPlan: clientWorkoutPlan,
+        waterGoalLiters,
         workoutProgress: progressLogs,
         dailyMealStates: dailyMealRows,
         waterCups: waterLog?.cups ?? 0,

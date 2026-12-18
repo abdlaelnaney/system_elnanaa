@@ -156,6 +156,7 @@ CREATE TABLE IF NOT EXISTS daily_meal_states (
   meal_name text NOT NULL,
   items jsonb NOT NULL,
   completed boolean NOT NULL DEFAULT false,
+  removed boolean NOT NULL DEFAULT false,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS daily_meal_states_unique_idx
@@ -284,6 +285,8 @@ ALTER TABLE calculations ADD COLUMN IF NOT EXISTS resolved boolean NOT NULL DEFA
 ALTER TABLE diet_plans ADD COLUMN IF NOT EXISTS intake_id integer;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS targets_confirmed boolean NOT NULL DEFAULT false;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS water_goal_liters double precision NOT NULL DEFAULT 2.5;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS water_goal_set boolean NOT NULL DEFAULT false;
+ALTER TABLE daily_meal_states ADD COLUMN IF NOT EXISTS removed boolean NOT NULL DEFAULT false;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS training_type text NOT NULL DEFAULT 'floor';
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS floor_package_id text;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS inbody_file text;

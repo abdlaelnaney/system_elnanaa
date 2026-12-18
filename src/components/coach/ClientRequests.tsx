@@ -206,6 +206,7 @@ export default function ClientRequests({
                 )}
                 {sub.intakeId !== null && (
                   <WaterGoalEditor
+                    key={`${sub.id}-${sub.waterGoalLiters}`}
                     headers={headers}
                     intakeId={sub.intakeId}
                     initialLiters={sub.waterGoalLiters}
@@ -435,6 +436,9 @@ function WaterGoalEditor({
     <form onSubmit={save} className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-sky-400/20 bg-sky-500/[0.04] p-3">
       <label className="min-w-32 flex-1 text-[10px] font-bold text-bone/65">
         {isEnglish ? "Daily water goal (liters)" : "هدف المياه اليومي (لتر)"}
+        <span className="mt-1 block text-[9px] font-medium text-bone/40">
+          {isEnglish ? "Auto-filled from coach notes until you save a manual goal." : "يُستخرج من ملاحظات الخطة تلقائياً حتى تحفظ هدفاً يدوياً."}
+        </span>
         <input
           required
           type="number"

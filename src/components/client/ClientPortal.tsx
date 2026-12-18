@@ -13,6 +13,7 @@ import type {
 } from "@/db/schema";
 import { INTAKE_GOAL_LABELS, type IntakeGoal } from "@/lib/calories";
 import { BODY_MEASUREMENT_FIELDS, type BodyMeasurementField } from "@/lib/body-measurements";
+import { getWaterTargetCups, WATER_CUP_ML } from "@/lib/water";
 import { itemsTotals, mealOptions, type DietItem, type Meal } from "@/lib/plans";
 import {
   Activity,
@@ -58,6 +59,7 @@ interface ClientData {
   todayLogs: MealLogRow[];
   dailyMealStates: DailyMealStateRow[];
   waterCups: number;
+  waterGoalLiters: number;
   todayTotals: { calories: number; protein: number; carbs: number; fats: number };
 }
 
@@ -264,6 +266,7 @@ export default function ClientPortal() {
     mealName: string,
     items: DietItem[],
     completed: boolean,
+    removed = false,
   ) {
     if (!data?.dietPlan) return;
     setDailyPlanBusy(true);
@@ -281,6 +284,7 @@ export default function ClientPortal() {
           mealName,
           items,
           completed,
+          removed,
         }),
       });
       const json = await response.json();
@@ -306,6 +310,46 @@ export default function ClientPortal() {
           ? saveError.message
           : isEnglish ? "Could not update this meal." : "تعذّر تحديث الوجبة.",
       );
+    } finally {
+      setDailyPlanBusy(false);
+    }
+  }
+
+  async function restoreCoachPlan() {
+    if (!data?.dietPlan || dailyPlanBusy) return;
+    const confirmed = window.confirm(isEnglish
+      ? "Restore the coach's plan for today? This clears today's meal edits and checklist."
+      : "استعادة خطة الكابتن لليوم؟ سيؤدي ذلك إلى مسح تعديلات وقائمة اليوم فقط.");
+    if (!confirmed) return;
+
+    setDailyPlanBusy(true);
+    setDailyPlanMessage("");
+    try {
+      const response = await fetch("/api/daily-tracking", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "restore",
+          intakeId: data.intake.id,
+          phone,
+          dietPlanId: data.dietPlan.id,
+        }),
+      });
+      const json = await response.json();
+      if (!response.ok || !json.ok) {
+        throw new Error(json.error ?? (isEnglish ? "Could not restore the coach's plan." : "تعذّرت استعادة خطة الكابتن."));
+      }
+      setData((current) => current
+        ? {
+            ...current,
+            dailyMealStates: current.dailyMealStates.filter((state) => state.dietPlanId !== data.dietPlan?.id),
+          }
+        : current);
+      setDailyPlanMessage(isEnglish ? "The coach's plan was restored for today." : "تمت استعادة خطة الكابتن لليوم.");
+    } catch (restoreError) {
+      setDailyPlanMessage(restoreError instanceof Error
+        ? restoreError.message
+        : isEnglish ? "Could not restore the coach's plan." : "تعذّرت استعادة خطة الكابتن.");
     } finally {
       setDailyPlanBusy(false);
     }
@@ -441,11 +485,13 @@ export default function ClientPortal() {
     return {
       meal,
       mealKey,
+      sourceIndex: index,
       options,
       items: saved?.items ?? options[0]?.items ?? meal.items ?? [],
       completed: saved?.completed ?? false,
+      removed: saved?.removed ?? false,
     };
-  });
+  }).filter((dailyMeal) => !dailyMeal.removed);
   const totalMacros = dailyMeals.reduce(
     (total, dailyMeal) => {
       const current = itemsTotals(dailyMeal.items);
@@ -467,16 +513,31 @@ export default function ClientPortal() {
       }
     : null;
   const goalLabel = INTAKE_GOAL_LABELS[intake.goal as IntakeGoal]?.split(" — ")[0] ?? intake.goal;
-  const waterGoalLiters = intake.waterGoalLiters ?? 2.5;
-  const waterTargetCups = Math.max(1, Math.ceil(waterGoalLiters * 4));
+  const waterGoalLiters = data.waterGoalLiters ?? intake.waterGoalLiters ?? 2.5;
+  const waterTargetCups = getWaterTargetCups(waterGoalLiters);
 
   const target = {
-    calories: Math.round(intake.targetCalories),
-    protein: Math.round(intake.targetProtein),
-    carbs: Math.round(intake.targetCarbs),
-    fats: Math.round(intake.targetFats),
+    calories: Math.round(data.dietPlan?.targetCalories ?? intake.targetCalories),
+    protein: Math.round(data.dietPlan?.targetProtein ?? intake.targetProtein),
+    carbs: Math.round(data.dietPlan?.targetCarbs ?? intake.targetCarbs),
+    fats: Math.round(data.dietPlan?.targetFats ?? intake.targetFats),
   };
-  const consumed = data.todayTotals;
+  const consumedFromPlan = dailyMeals.reduce((total, dailyMeal) => {
+    if (!dailyMeal.completed) return total;
+    const meal = itemsTotals(dailyMeal.items);
+    return {
+      calories: total.calories + meal.calories,
+      protein: total.protein + meal.protein,
+      carbs: total.carbs + meal.carbs,
+      fats: total.fats + meal.fats,
+    };
+  }, { calories: 0, protein: 0, carbs: 0, fats: 0 });
+  const consumed = {
+    calories: data.todayTotals.calories + consumedFromPlan.calories,
+    protein: data.todayTotals.protein + consumedFromPlan.protein,
+    carbs: data.todayTotals.carbs + consumedFromPlan.carbs,
+    fats: data.todayTotals.fats + consumedFromPlan.fats,
+  };
   const remaining = {
     calories: Math.max(0, target.calories - consumed.calories),
     protein: Math.max(0, target.protein - consumed.protein),
@@ -531,10 +592,10 @@ export default function ClientPortal() {
         )}
 
         <div className="mt-5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-          <Progress label="السعرات" unit="سعر" value={consumed.calories} target={target.calories} remaining={remaining.calories} big />
-          <Progress label="البروتين" unit="جم" value={consumed.protein} target={target.protein} remaining={remaining.protein} />
-          <Progress label="الكربوهيدرات" unit="جم" value={consumed.carbs} target={target.carbs} remaining={remaining.carbs} />
-          <Progress label="الدهون" unit="جم" value={consumed.fats} target={target.fats} remaining={remaining.fats} />
+          <Progress isEnglish={isEnglish} label={isEnglish ? "Calories" : "السعرات"} unit={isEnglish ? "kcal" : "سعر"} value={consumed.calories} target={target.calories} remaining={remaining.calories} big />
+          <Progress isEnglish={isEnglish} label={isEnglish ? "Protein" : "البروتين"} unit={isEnglish ? "g" : "جم"} value={consumed.protein} target={target.protein} remaining={remaining.protein} />
+          <Progress isEnglish={isEnglish} label={isEnglish ? "Carbs" : "الكربوهيدرات"} unit={isEnglish ? "g" : "جم"} value={consumed.carbs} target={target.carbs} remaining={remaining.carbs} />
+          <Progress isEnglish={isEnglish} label={isEnglish ? "Fat" : "الدهون"} unit={isEnglish ? "g" : "جم"} value={consumed.fats} target={target.fats} remaining={remaining.fats} />
         </div>
 
         {/* حالة فتح المكتبات */}
@@ -561,13 +622,15 @@ export default function ClientPortal() {
         {/* سجل اليوم */}
         <div className="mt-5 border-t border-white/[0.07] pt-4">
           <h3 className="text-xs font-black text-bone/60">
-            {isEnglish ? `Today's meal log (${data.todayLogs.length})` : `سجل وجبات اليوم (${data.todayLogs.length})`}
+            {isEnglish ? `Additional meal log (${data.todayLogs.length})` : `سجل الوجبات الإضافية اليوم (${data.todayLogs.length})`}
           </h3>
           {data.todayLogs.length === 0 ? (
             <p className="mt-3 rounded-xl border border-dashed border-white/10 px-4 py-5 text-center text-[11px] font-bold text-bone/35">
               {data.unlocked
-                ? "لم تسجّل أي وجبة اليوم بعد — ابدأ بإضافة أول صنف."
-                : "سيظهر سجل وجباتك اليومي هنا بعد تفعيل اشتراكك."}
+                ? (isEnglish
+                  ? "No extra meals logged. Coach-plan meals are tracked above when checked as eaten."
+                  : "لا توجد وجبات إضافية مسجلة؛ الوجبات المحددة من خطة الكابتن تُحسب عند تعليمها كمأكولة أعلاه.")
+                : (isEnglish ? "Your meal log will appear here after activation." : "سيظهر سجل وجباتك هنا بعد تفعيل الاشتراك.")}
             </p>
           ) : (
             <div className="mt-3 space-y-2">
@@ -624,7 +687,7 @@ export default function ClientPortal() {
             <div>
               <h2 className="text-sm font-black sm:text-base">{isEnglish ? "Daily water tracker" : "متتبع شرب المياه اليومي"}</h2>
               <p className="mt-1 text-[10px] font-bold text-bone/45">
-                {isEnglish ? `Daily goal: ${waterGoalLiters.toFixed(1)} L · 250 ml per cup` : `هدفك اليومي: ${waterGoalLiters.toFixed(1)} لتر · الكوب 250 مل`}
+                {isEnglish ? `Daily goal: ${waterGoalLiters.toFixed(1)} L · ${WATER_CUP_ML} ml per cup` : `هدفك اليومي: ${waterGoalLiters.toFixed(1)} لتر · الكوب ${WATER_CUP_ML} مل`}
               </p>
             </div>
           </div>
@@ -633,7 +696,7 @@ export default function ClientPortal() {
               {data.waterCups} / {waterTargetCups} {isEnglish ? "cups" : "كوب"}
             </p>
             <p className="text-[10px] font-bold text-bone/50" dir="ltr">
-              {(data.waterCups * 0.25).toFixed(1)} / {waterGoalLiters.toFixed(1)} L
+              {(data.waterCups * WATER_CUP_ML / 1000).toFixed(2)} / {waterGoalLiters.toFixed(1)} L
             </p>
           </div>
         </div>
@@ -699,21 +762,28 @@ export default function ClientPortal() {
           <h2 className="flex items-center gap-2.5 text-base font-black">
             <UtensilsCrossed size={18} className="text-gold-400" />
             {isEnglish ? "Your nutrition plan" : "نظامك الغذائي"}
-            {totals && (
-              <span className="mr-auto flex flex-wrap items-center justify-end gap-1.5">
-                {[
-                  [isEnglish ? "Calories" : "سعر", totals.calories],
-                  [isEnglish ? "P" : "ب", totals.protein],
-                  [isEnglish ? "C" : "ك", totals.carbs],
-                  [isEnglish ? "F" : "د", totals.fats],
-                ].map(([label, amount]) => (
-                  <span key={label} className="rounded-full bg-gold-500/15 px-2.5 py-1 text-[9px] font-black text-gold-300">
-                    {label}: {amount}
-                  </span>
-                ))}
-              </span>
-            )}
           </h2>
+          <div className="mt-3 rounded-xl border border-gold-500/20 bg-gold-500/[0.04] p-3">
+            <p className="text-[10px] font-black text-gold-200">
+              {data.dietPlan
+                ? (isEnglish ? "Assigned plan targets" : "المستهدف من الخطة المعينة")
+                : (isEnglish ? "Current daily targets" : "المستهدف اليومي الحالي")}
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] font-bold text-bone/65 sm:grid-cols-4">
+              <span>{isEnglish ? "Calories" : "السعرات"}: {target.calories} {isEnglish ? "kcal" : "سعر"}</span>
+              <span>{isEnglish ? "Protein" : "بروتين"}: {target.protein} g</span>
+              <span>{isEnglish ? "Carbs" : "كارب"}: {target.carbs} g</span>
+              <span>{isEnglish ? "Fat" : "دهون"}: {target.fats} g</span>
+            </div>
+            {totals && (
+              <p className="mt-2 border-t border-white/[0.07] pt-2 text-[9px] font-bold text-bone/45">
+                {isEnglish ? "Current plan meals" : "مجموع وجبات الخطة حالياً"}: {totals.calories} kcal ·
+                {" "}{totals.protein}P · {totals.carbs}C · {totals.fats}F
+                {" — "}
+                {isEnglish ? "calorie difference" : "فرق السعرات"}: {totals.calories - target.calories > 0 ? "+" : ""}{totals.calories - target.calories}
+              </p>
+            )}
+          </div>
           {!data.dietPlan ? (
             data.unlocked ? (
               <div className="mt-4 rounded-2xl border border-gold-500/25 bg-gold-500/[0.06] p-4">
@@ -735,8 +805,18 @@ export default function ClientPortal() {
                   ? "Today's meal checklist — check a meal after eating it. Your changes are saved for today."
                   : "قائمة وجبات اليوم — علّم على الوجبة بعد تناولها، وتُحفظ التعديلات لهذا اليوم."}
               </p>
-              {dailyMeals.map((dailyMeal, mi) => {
-                const { meal, mealKey, options, items, completed } = dailyMeal;
+              {data.unlocked && data.dietPlan && (
+                <button
+                  type="button"
+                  onClick={() => void restoreCoachPlan()}
+                  disabled={dailyPlanBusy || data.dailyMealStates.length === 0}
+                  className="rounded-full border border-white/10 px-3 py-1.5 text-[9px] font-black text-bone/55 transition hover:border-gold-500/35 hover:text-gold-200 disabled:opacity-40"
+                >
+                  {isEnglish ? "Restore coach plan" : "استعادة خطة الكابتن"}
+                </button>
+              )}
+              {dailyMeals.map((dailyMeal) => {
+                const { meal, mealKey, sourceIndex, options, items, completed } = dailyMeal;
                 const mealTotals = itemsTotals(items);
                 const categoryLabels = isEnglish
                   ? ["Breakfast", "Lunch", "Dinner", "Snack"]
@@ -771,7 +851,7 @@ export default function ClientPortal() {
                             {meal.name}
                           </h3>
                           <span className="mt-1 inline-block rounded-full bg-white/[0.05] px-2 py-0.5 text-[9px] font-black text-bone/45">
-                            {categoryLabels[Math.min(mi, categoryLabels.length - 1)]}
+                            {categoryLabels[Math.min(sourceIndex, categoryLabels.length - 1)]}
                           </span>
                         </div>
                       </div>
@@ -851,11 +931,24 @@ export default function ClientPortal() {
                         >
                           {isEnglish ? "Replace this meal" : "استبدال الوجبة"}
                         </button>
+                        <button
+                          type="button"
+                          disabled={dailyPlanBusy}
+                          onClick={() => void persistDailyMeal(mealKey, meal.name, [], false, true)}
+                          className="rounded-full border border-red-400/20 px-3 py-2 text-[9px] font-black text-red-200/75 disabled:opacity-50"
+                        >
+                          {isEnglish ? "Remove meal today" : "حذف الوجبة اليوم"}
+                        </button>
                       </div>
                     )}
                   </div>
                 );
               })}
+              {dailyMeals.length === 0 && (
+                <p className="rounded-xl border border-dashed border-white/10 px-4 py-5 text-center text-[10px] font-bold text-bone/40">
+                  {isEnglish ? "No coach-plan meals are active for today." : "لا توجد وجبات نشطة من خطة الكابتن لهذا اليوم."}
+                </p>
+              )}
               {dailyPlanMessage && (
                 <p role="status" className="rounded-xl border border-white/10 px-3 py-2 text-[10px] font-bold text-bone/60">
                   {dailyPlanMessage}
@@ -1431,17 +1524,24 @@ function WorkoutExerciseLogger({
   );
 }
 
-function Progress({ label, unit, value, target, remaining, big }: {
-  label: string; unit: string; value: number; target: number; remaining: number; big?: boolean;
+function Progress({ label, unit, value, target, remaining, big, isEnglish }: {
+  label: string; unit: string; value: number; target: number; remaining: number; big?: boolean; isEnglish: boolean;
 }) {
   const pct = target > 0 ? Math.min(100, (value / target) * 100) : 0;
-  const over = value > target;
+  const over = target > 0 && value > target;
   return (
     <div className={`rounded-2xl border p-3.5 ${big ? "border-gold-500/50 bg-gold-500/[0.08]" : "border-white/10 bg-white/[0.03]"}`}>
       <div className="flex items-center justify-between gap-2">
         <span className={`text-[10px] font-black ${big ? "text-gold-300" : "text-bone/55"}`}>{label}</span>
-        <span className="text-[9px] font-bold text-bone/40">من {target} {unit}</span>
+        <span className="text-[9px] font-bold text-bone/40">
+          {target > 0
+            ? `${isEnglish ? "Target" : "المستهدف"}: ${target} ${unit}`
+            : (isEnglish ? "Target not set" : "لم يُحدّد المستهدف")}
+        </span>
       </div>
+      <p className="mt-2 text-[9px] font-bold text-bone/40">
+        {isEnglish ? "Consumed today" : "المستهلك اليوم"}
+      </p>
       <div className="mt-1.5 flex items-baseline gap-1.5">
         <span className={`text-xl font-black tabular-nums ${over ? "text-red-300" : big ? "text-gold-300" : "text-bone"}`}>{Math.round(value)}</span>
         <span className="text-[10px] font-bold text-bone/40">{unit}</span>
@@ -1451,7 +1551,11 @@ function Progress({ label, unit, value, target, remaining, big }: {
           style={{ width: `${pct}%` }} />
       </div>
       <div className={`mt-1.5 text-[10px] font-black ${over ? "text-red-300" : "text-emerald-300"}`}>
-        {over ? `تجاوزت بـ ${Math.round(value - target)} ${unit}` : `المتبقي: ${Math.round(remaining)} ${unit}`}
+        {over
+          ? (isEnglish ? `Over by ${Math.round(value - target)} ${unit}` : `تجاوزت بـ ${Math.round(value - target)} ${unit}`)
+          : target > 0
+            ? (isEnglish ? `Remaining: ${Math.round(remaining)} ${unit}` : `المتبقي: ${Math.round(remaining)} ${unit}`)
+            : (isEnglish ? "No target set" : "لم يُحدّد المستهدف")}
       </div>
     </div>
   );

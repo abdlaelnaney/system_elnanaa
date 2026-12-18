@@ -1,7 +1,8 @@
 import { db } from "@/db";
-import { checkins, intakes, subscriptions, workoutProgress } from "@/db/schema";
+import { checkins, dietPlans, intakes, subscriptions, workoutPlans, workoutProgress } from "@/db/schema";
 import { isCoachAuthorized, unauthorized } from "@/lib/coach-auth";
 import { ensureSchema } from "@/lib/ensure-schema";
+import { resolveWaterGoalLiters } from "@/lib/water";
 import { and, desc, eq, inArray } from "drizzle-orm";
 
 export const runtime = "nodejs";
@@ -26,6 +27,8 @@ export async function GET(req: Request) {
             activityLevel: intakes.activityLevel,
             trainingDays: intakes.trainingDays,
             waterGoalLiters: intakes.waterGoalLiters,
+            waterGoalSet: intakes.waterGoalSet,
+            dietPreferences: intakes.dietPreferences,
             waistCm: intakes.waistCm,
             abdomenCm: intakes.abdomenCm,
             hipsCm: intakes.hipsCm,
@@ -45,6 +48,39 @@ export async function GET(req: Request) {
       if (!intakeByClient.has(key)) intakeByClient.set(key, intake);
     }
     const intakeIds = Array.from(new Set(Array.from(intakeByClient.values(), (intake) => intake.id)));
+    const dietNoteRows = intakeIds.length > 0
+      ? await db
+          .select({
+            intakeId: dietPlans.intakeId,
+            clientName: dietPlans.clientName,
+            notes: dietPlans.notes,
+          })
+          .from(dietPlans)
+          .orderBy(desc(dietPlans.createdAt))
+          .limit(500)
+      : [];
+    const workoutNoteRows = intakeIds.length > 0
+      ? await db
+          .select({
+            intakeId: workoutPlans.intakeId,
+            clientName: workoutPlans.clientName,
+            notes: workoutPlans.notes,
+          })
+          .from(workoutPlans)
+          .orderBy(desc(workoutPlans.createdAt))
+          .limit(500)
+      : [];
+    const latestNoteByIntake = (rows: typeof dietNoteRows | typeof workoutNoteRows) => {
+      const byId = new Map<number, string | null>();
+      const byName = new Map<string, string | null>();
+      for (const row of rows) {
+        if (row.intakeId !== null && !byId.has(row.intakeId)) byId.set(row.intakeId, row.notes);
+        if (!byName.has(row.clientName)) byName.set(row.clientName, row.notes);
+      }
+      return { byId, byName };
+    };
+    const dietNotesByClient = latestNoteByIntake(dietNoteRows);
+    const workoutNotesByClient = latestNoteByIntake(workoutNoteRows);
     const checkinRows = intakeIds.length > 0
       ? await db
           .select()
@@ -87,10 +123,20 @@ export async function GET(req: Request) {
     const data = rows.map((row) => {
       const intake = intakeByClient.get(`${row.name}\u0000${row.phone}`);
       const latestCheckin = intake ? latestCheckinByIntake.get(intake.id) : undefined;
+      const notes = [
+        intake ? dietNotesByClient.byId.get(intake.id) ?? dietNotesByClient.byName.get(row.name) : dietNotesByClient.byName.get(row.name),
+        intake ? workoutNotesByClient.byId.get(intake.id) ?? workoutNotesByClient.byName.get(row.name) : workoutNotesByClient.byName.get(row.name),
+        intake?.dietPreferences,
+        row.notes,
+      ];
       return {
         ...row,
         intakeId: intake?.id ?? null,
-        waterGoalLiters: intake?.waterGoalLiters ?? 2.5,
+        waterGoalLiters: resolveWaterGoalLiters({
+          liters: intake?.waterGoalLiters,
+          manuallySet: intake?.waterGoalSet,
+          notes,
+        }),
         activityLevel: intake?.activityLevel ?? "moderate",
         trainingDays: intake?.trainingDays ?? 4,
         bodyMeasurements: {
