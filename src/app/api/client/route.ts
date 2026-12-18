@@ -1,6 +1,8 @@
 import { db } from "@/db";
 import {
   checkins,
+  dailyMealStates,
+  dailyWaterLogs,
   dietPlans,
   exercises,
   foods,
@@ -11,17 +13,11 @@ import {
   workoutProgress,
 } from "@/db/schema";
 import { ensureSchema } from "@/lib/ensure-schema";
+import { getCairoDateKey } from "@/lib/date";
 import { and, desc, eq } from "drizzle-orm";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function today(): string {
-  const d = new Date();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${m}-${day}`;
-}
 
 /**
  * بوابة العميل — الدخول برقم المتدرب ورقم الهاتف المسجل.
@@ -130,6 +126,25 @@ export async function GET(req: Request) {
       .orderBy(desc(workoutProgress.createdAt))
       .limit(300);
 
+    const loggedDate = getCairoDateKey();
+    const [waterLog] = await db
+      .select()
+      .from(dailyWaterLogs)
+      .where(and(eq(dailyWaterLogs.intakeId, intake.id), eq(dailyWaterLogs.loggedDate, loggedDate)))
+      .limit(1);
+    const dailyMealRows = dietPlan
+      ? await db
+          .select()
+          .from(dailyMealStates)
+          .where(
+            and(
+              eq(dailyMealStates.intakeId, intake.id),
+              eq(dailyMealStates.dietPlanId, dietPlan.id),
+              eq(dailyMealStates.loggedDate, loggedDate),
+            ),
+          )
+      : [];
+
     // هل المكتبات مفتوحة لهذا العميل؟
     const unlocked = intake.status === "active" && intake.targetsConfirmed;
 
@@ -149,7 +164,7 @@ export async function GET(req: Request) {
       todayLogs = await db
         .select()
         .from(mealLogs)
-        .where(and(eq(mealLogs.intakeId, intake.id), eq(mealLogs.loggedDate, today())))
+        .where(and(eq(mealLogs.intakeId, intake.id), eq(mealLogs.loggedDate, loggedDate)))
         .orderBy(desc(mealLogs.createdAt));
 
       for (const log of todayLogs as { calories: number; protein: number; carbs: number; fats: number }[]) {
@@ -173,6 +188,8 @@ export async function GET(req: Request) {
         dietPlan: dietPlan ?? null,
         workoutPlan: clientWorkoutPlan,
         workoutProgress: progressLogs,
+        dailyMealStates: dailyMealRows,
+        waterCups: waterLog?.cups ?? 0,
         checkins: followups,
         unlocked,
         unlockReason:

@@ -18,9 +18,12 @@ const MUSCLE_COLORS: Record<string, string> = {
   بطن: "border-orange-400/30 bg-orange-500/10 text-orange-200",
   كارديو: "border-lime-400/30 bg-lime-500/10 text-lime-200",
   "Warm-up": "border-orange-400/30 bg-orange-500/10 text-orange-200",
+  "Rotator Cuff & Shoulder Stabilizers": "border-orange-400/30 bg-orange-500/10 text-orange-200",
+  "Lower Body / Leg Warm-up": "border-amber-400/30 bg-amber-500/10 text-amber-200",
   "Mobility & Flexibility": "border-teal-400/30 bg-teal-500/10 text-teal-200",
   "Disc Injury / Back-Friendly": "border-blue-400/30 bg-blue-500/10 text-blue-200",
   "Home Workouts": "border-fuchsia-400/30 bg-fuchsia-500/10 text-fuchsia-200",
+  "Posture / Rounded Shoulders & Scapular Winging": "border-violet-400/30 bg-violet-500/10 text-violet-200",
 };
 
 const EXERCISE_SECTIONS = [
@@ -32,9 +35,12 @@ const EXERCISE_SECTIONS = [
   { id: "core", ar: "الجذع / البطن", en: "Core / Abs", groups: ["بطن"] },
   { id: "cardio", ar: "الكارديو", en: "Cardio", groups: ["كارديو"] },
   { id: "home", ar: "تمارين منزلية", en: "Home Workouts", groups: ["Home Workouts"] },
-  { id: "warmup", ar: "التسخين", en: "Warm-up", groups: ["Warm-up"] },
+  { id: "warmup", ar: "التسخين (الكتف والرجل)", en: "Warm-up (Shoulder & Legs)", groups: ["Warm-up", "Rotator Cuff & Shoulder Stabilizers", "Lower Body / Leg Warm-up"] },
+  { id: "rotator-cuff", ar: "مثبتات الكتف", en: "Rotator Cuff & Shoulder Stabilizers", groups: ["Rotator Cuff & Shoulder Stabilizers"] },
+  { id: "lower-warmup", ar: "تسخين الرجل والمفاصل", en: "Lower Body / Leg Warm-up", groups: ["Lower Body / Leg Warm-up"] },
   { id: "mobility", ar: "المرونة والإطالة", en: "Mobility & Flexibility", groups: ["Mobility & Flexibility"] },
   { id: "back-friendly", ar: "ملائمة للظهر والغضروف", en: "Disc Injury / Back-Friendly", groups: ["Disc Injury / Back-Friendly"] },
+  { id: "posture", ar: "تقويم الأكتاف ولوح الكتف", en: "Posture / Rounded Shoulders & Scapular Winging", groups: ["Posture / Rounded Shoulders & Scapular Winging"] },
 ] as const;
 
 function isInSection(exercise: ExerciseRow, sectionId: string) {
@@ -57,8 +63,19 @@ function muscleGroupLabel(group: string, isEnglish: boolean) {
     بطن: "Core / Abs",
     كارديو: "Cardio",
     "Home Workouts": "Home Workouts",
+    "Rotator Cuff & Shoulder Stabilizers": "Rotator Cuff & Shoulder Stabilizers",
+    "Lower Body / Leg Warm-up": "Lower Body / Leg Warm-up",
+    "Posture / Rounded Shoulders & Scapular Winging": "Posture / Rounded Shoulders & Scapular Winging",
   };
-  return labels[group] ?? group;
+  const arabicLabels: Record<string, string> = {
+    "Rotator Cuff & Shoulder Stabilizers": "مثبتات الكتف",
+    "Lower Body / Leg Warm-up": "تسخين الرجل والمفاصل",
+    "Posture / Rounded Shoulders & Scapular Winging": "تقويم الأكتاف ولوح الكتف",
+    "Mobility & Flexibility": "المرونة والإطالة",
+    "Disc Injury / Back-Friendly": "ملائمة للظهر والغضروف",
+    "Warm-up": "تسخين",
+  };
+  return isEnglish ? (labels[group] ?? group) : (arabicLabels[group] ?? group);
 }
 
 export default function ExercisesLibrary({ headers }: { headers: Record<string, string> }) {

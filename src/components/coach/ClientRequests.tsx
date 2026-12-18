@@ -21,7 +21,11 @@ type ProgressSummary = Pick<
   WorkoutProgressRow,
   "id" | "dayTitle" | "exerciseName" | "weightKg" | "sets" | "reps" | "restSeconds" | "notes" | "createdAt"
 >;
-type CoachSubscription = SubscriptionRow & { workoutProgress: ProgressSummary[] };
+type CoachSubscription = SubscriptionRow & {
+  intakeId: number | null;
+  waterGoalLiters: number;
+  workoutProgress: ProgressSummary[];
+};
 
 const SUB_STATUS: Record<string, { label: string; classes: string }> = {
   pending: { label: "قيد المراجعة", classes: "border-yellow-400/40 bg-yellow-500/10 text-yellow-200" },
@@ -179,6 +183,14 @@ export default function ClientRequests({
                     </div>
                   </div>
                 )}
+                {sub.intakeId !== null && (
+                  <WaterGoalEditor
+                    headers={headers}
+                    intakeId={sub.intakeId}
+                    initialLiters={sub.waterGoalLiters}
+                    isEnglish={isEnglish}
+                  />
+                )}
                 {sub.trainingType === "online" && sub.paymentReceipt && (
                   <a href={resolveUpload(sub.paymentReceipt)} target="_blank" rel="noreferrer"
                     className="mt-3 block overflow-hidden rounded-xl border border-gold-500/30">
@@ -306,5 +318,71 @@ export default function ClientRequests({
         </div>
       )}
     </div>
+  );
+}
+
+function WaterGoalEditor({
+  headers,
+  intakeId,
+  initialLiters,
+  isEnglish,
+}: {
+  headers: Record<string, string>;
+  intakeId: number;
+  initialLiters: number;
+  isEnglish: boolean;
+}) {
+  const [liters, setLiters] = useState(String(initialLiters));
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/coach/water-goal", {
+        method: "PATCH",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ intakeId, liters: Number(liters) }),
+      });
+      const json = await response.json();
+      if (!response.ok || !json.ok) {
+        setMessage(json.error ?? (isEnglish ? "Could not save water goal." : "تعذّر حفظ هدف المياه."));
+        return;
+      }
+      setLiters(String(json.data.waterGoalLiters));
+      setMessage(isEnglish ? "Water goal saved." : "تم حفظ هدف المياه.");
+    } catch {
+      setMessage(isEnglish ? "Connection error." : "تعذّر الاتصال بالخادم.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-sky-400/20 bg-sky-500/[0.04] p-3">
+      <label className="min-w-32 flex-1 text-[10px] font-bold text-bone/65">
+        {isEnglish ? "Daily water goal (liters)" : "هدف المياه اليومي (لتر)"}
+        <input
+          required
+          type="number"
+          min="0.5"
+          max="10"
+          step="0.25"
+          value={liters}
+          onChange={(event) => setLiters(event.target.value)}
+          className="field mt-1.5 !px-3 !py-2 text-xs"
+        />
+      </label>
+      <button
+        type="submit"
+        disabled={busy}
+        className="rounded-xl border border-sky-400/30 px-4 py-2.5 text-[10px] font-black text-sky-200 disabled:opacity-50"
+      >
+        {busy ? "…" : isEnglish ? "Save goal" : "حفظ الهدف"}
+      </button>
+      {message && <p role="status" className="w-full text-[9px] font-bold text-bone/55">{message}</p>}
+    </form>
   );
 }

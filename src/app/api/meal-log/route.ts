@@ -1,17 +1,11 @@
 import { db } from "@/db";
 import { foods, intakes, mealLogs, recipes } from "@/db/schema";
 import { ensureSchema } from "@/lib/ensure-schema";
+import { getCairoDateKey } from "@/lib/date";
 import { and, desc, eq } from "drizzle-orm";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function today(): string {
-  const d = new Date();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${d.getFullYear()}-${m}-${day}`;
-}
 
 /** يتحقق أن العميل صاحب المعرّف + أن اشتراكه نشط وأهدافه محددة */
 async function verifyUnlocked(intakeId: number, phone: string) {
@@ -97,7 +91,7 @@ export async function POST(req: Request) {
       .insert(mealLogs)
       .values({
         intakeId,
-        loggedDate: today(),
+        loggedDate: getCairoDateKey(),
         kind: kind === "recipe" ? "recipe" : "food",
         mealType,
         name,

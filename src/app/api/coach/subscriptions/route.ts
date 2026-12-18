@@ -19,18 +19,24 @@ export async function GET(req: Request) {
     const phones = Array.from(new Set(rows.map((row) => row.phone)));
     const clientIntakes = phones.length > 0
       ? await db
-          .select({ id: intakes.id, name: intakes.name, phone: intakes.phone, createdAt: intakes.createdAt })
+          .select({
+            id: intakes.id,
+            name: intakes.name,
+            phone: intakes.phone,
+            waterGoalLiters: intakes.waterGoalLiters,
+            createdAt: intakes.createdAt,
+          })
           .from(intakes)
           .where(inArray(intakes.phone, phones))
           .orderBy(desc(intakes.createdAt))
           .limit(500)
       : [];
-    const intakeByClient = new Map<string, number>();
+    const intakeByClient = new Map<string, (typeof clientIntakes)[number]>();
     for (const intake of clientIntakes) {
       const key = `${intake.name}\u0000${intake.phone}`;
-      if (!intakeByClient.has(key)) intakeByClient.set(key, intake.id);
+      if (!intakeByClient.has(key)) intakeByClient.set(key, intake);
     }
-    const intakeIds = Array.from(new Set(intakeByClient.values()));
+    const intakeIds = Array.from(new Set(Array.from(intakeByClient.values(), (intake) => intake.id)));
     const progressRows = intakeIds.length > 0
       ? await db
           .select({
@@ -57,8 +63,13 @@ export async function GET(req: Request) {
       recentByIntake.set(progress.intakeId, recent);
     }
     const data = rows.map((row) => {
-      const intakeId = intakeByClient.get(`${row.name}\u0000${row.phone}`);
-      return { ...row, workoutProgress: intakeId ? recentByIntake.get(intakeId) ?? [] : [] };
+      const intake = intakeByClient.get(`${row.name}\u0000${row.phone}`);
+      return {
+        ...row,
+        intakeId: intake?.id ?? null,
+        waterGoalLiters: intake?.waterGoalLiters ?? 2.5,
+        workoutProgress: intake ? recentByIntake.get(intake.id) ?? [] : [],
+      };
     });
     return Response.json({ ok: true, data });
   } catch (error) {

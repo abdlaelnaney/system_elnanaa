@@ -4,6 +4,7 @@ import type { ExerciseRow, FoodRow } from "@/db/schema";
 import { FOOD_CATEGORIES, MUSCLE_GROUPS } from "@/lib/plans";
 import { Beef, Dumbbell, Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useUiLanguage } from "@/lib/ui-language";
 import { Modal } from "./ui";
 
 /** منتقي الأطعمة من المكتبة */
@@ -20,8 +21,23 @@ export function FoodPicker({
   onPick: (food: FoodRow) => void;
   mealName?: string;
 }) {
+  const isEnglish = useUiLanguage() === "en";
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("الكل");
+  const categoryLabel = (value: string) => {
+    if (!isEnglish) return value;
+    const labels: Record<string, string> = {
+      الكل: "All",
+      بروتين: "Protein",
+      كربوهيدرات: "Carbohydrates",
+      "دهون ومكسرات": "Fats & nuts",
+      خضار: "Vegetables",
+      فواكه: "Fruit",
+      ألبان: "Dairy",
+      أخرى: "Other",
+    };
+    return labels[value] ?? value;
+  };
 
   const filtered = useMemo(() => {
     const q = query.trim();
@@ -37,8 +53,8 @@ export function FoodPicker({
       open={open}
       onClose={onClose}
       wide
-      title="اختر طعاماً من المكتبة"
-      subtitle={mealName ? `إضافة إلى: ${mealName}` : "مكتبة الأغذية — القيم لكل 100 جرام"}
+      title={isEnglish ? "Choose food from the library" : "اختر طعاماً من المكتبة"}
+      subtitle={mealName ? `${isEnglish ? "For" : "إضافة إلى"}: ${mealName}` : isEnglish ? "Food library — values per 100 g" : "مكتبة الأغذية — القيم لكل 100 جرام"}
     >
       <div className="relative">
         <Search size={16} className="absolute right-4 top-1/2 -translate-y-1/2 text-bone/35" />
@@ -47,7 +63,7 @@ export function FoodPicker({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className="field pr-11 text-sm sm:text-base"
-          placeholder="ابحث عن طعام… مثال: صدر دجاج"
+          placeholder={isEnglish ? "Search foods… e.g. chicken breast" : "ابحث عن طعام… مثال: صدر دجاج"}
         />
       </div>
 
@@ -62,7 +78,7 @@ export function FoodPicker({
                 : "border border-white/10 text-bone/55 hover:border-gold-500/40 hover:text-gold-300"
             }`}
           >
-            {cat}
+            {categoryLabel(cat)}
           </button>
         ))}
       </div>
@@ -70,7 +86,7 @@ export function FoodPicker({
       <div className="mt-4 max-h-[52vh] space-y-2 overflow-y-auto overscroll-contain pl-1 sm:mt-5 sm:max-h-[46vh]">
         {filtered.length === 0 ? (
           <p className="py-10 text-center text-xs font-bold text-bone/40">
-            لا توجد نتائج مطابقة — جرّب كلمة أخرى
+          {isEnglish ? "No matches — try another search." : "لا توجد نتائج مطابقة — جرّب كلمة أخرى"}
           </p>
         ) : (
           filtered.map((food) => (
@@ -86,19 +102,19 @@ export function FoodPicker({
                 <Beef size={17} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-extrabold">{food.name}</span>
+                <span className="block truncate text-sm font-extrabold">{isEnglish ? food.nameEn || food.name : food.name}</span>
                 <span className="mt-0.5 block text-[10px] font-bold text-bone/40">
-                  {food.category}
+                  {categoryLabel(food.category)}
                 </span>
               </span>
               <span className="shrink-0 text-end">
                 <span className="block text-base font-black text-gold-300">{food.kcal}</span>
-                <span className="block text-[9px] font-bold text-bone/35">سعر/100جم</span>
+                <span className="block text-[9px] font-bold text-bone/35">{isEnglish ? "kcal/100g" : "سعر/100جم"}</span>
               </span>
               <span className="hidden shrink-0 gap-2 text-[9px] font-black text-bone/45 sm:flex">
-                <span className="rounded-md bg-white/5 px-2 py-1">ب {food.protein}</span>
-                <span className="rounded-md bg-white/5 px-2 py-1">ك {food.carbs}</span>
-                <span className="rounded-md bg-white/5 px-2 py-1">د {food.fats}</span>
+                <span className="rounded-md bg-white/5 px-2 py-1">{isEnglish ? "P" : "ب"} {food.protein}</span>
+                <span className="rounded-md bg-white/5 px-2 py-1">{isEnglish ? "C" : "ك"} {food.carbs}</span>
+                <span className="rounded-md bg-white/5 px-2 py-1">{isEnglish ? "F" : "د"} {food.fats}</span>
               </span>
             </button>
           ))
@@ -122,6 +138,7 @@ export function ExercisePicker({
   onPick: (exercise: ExerciseRow) => void;
   dayTitle?: string;
 }) {
+  const isEnglish = useUiLanguage() === "en";
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState<string>("الكل");
 
@@ -164,7 +181,7 @@ export function ExercisePicker({
                 : "border border-white/10 text-bone/55 hover:border-gold-500/40 hover:text-gold-300"
             }`}
           >
-            {g}
+            {isEnglish ? exerciseGroupLabel(g) : exerciseGroupArabicLabel(g)}
           </button>
         ))}
       </div>
@@ -199,4 +216,38 @@ export function ExercisePicker({
       </div>
     </Modal>
   );
+}
+
+function exerciseGroupLabel(group: string) {
+  const labels: Record<string, string> = {
+    صدر: "Chest",
+    ظهر: "Back",
+    أرجل: "Legs",
+    كتف: "Shoulders",
+    باي: "Biceps",
+    تراي: "Triceps",
+    بطن: "Core / Abs",
+    كارديو: "Cardio",
+    "Home Workouts": "Home Workouts",
+    "Warm-up": "Warm-up",
+    "Rotator Cuff & Shoulder Stabilizers": "Rotator Cuff & Shoulder Stabilizers",
+    "Lower Body / Leg Warm-up": "Lower Body / Leg Warm-up",
+    "Mobility & Flexibility": "Mobility & Flexibility",
+    "Disc Injury / Back-Friendly": "Disc Injury / Back-Friendly",
+    "Posture / Rounded Shoulders & Scapular Winging": "Posture / Rounded Shoulders & Scapular Winging",
+  };
+  return labels[group] ?? group;
+}
+
+function exerciseGroupArabicLabel(group: string) {
+  const labels: Record<string, string> = {
+    "Home Workouts": "تمارين منزلية",
+    "Warm-up": "تسخين",
+    "Rotator Cuff & Shoulder Stabilizers": "مثبتات الكتف",
+    "Lower Body / Leg Warm-up": "تسخين الرجل والمفاصل",
+    "Mobility & Flexibility": "المرونة والإطالة",
+    "Disc Injury / Back-Friendly": "ملائمة للظهر والغضروف",
+    "Posture / Rounded Shoulders & Scapular Winging": "تقويم الأكتاف ولوح الكتف",
+  };
+  return labels[group] ?? group;
 }

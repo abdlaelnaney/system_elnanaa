@@ -141,6 +141,28 @@ CREATE TABLE IF NOT EXISTS workout_progress (
 );
 CREATE INDEX IF NOT EXISTS workout_progress_intake_exercise_created_idx
   ON workout_progress (intake_id, exercise_name, created_at DESC);
+CREATE TABLE IF NOT EXISTS daily_meal_states (
+  id serial PRIMARY KEY,
+  intake_id integer NOT NULL,
+  diet_plan_id integer NOT NULL,
+  logged_date text NOT NULL,
+  meal_key text NOT NULL,
+  meal_name text NOT NULL,
+  items jsonb NOT NULL,
+  completed boolean NOT NULL DEFAULT false,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS daily_meal_states_unique_idx
+  ON daily_meal_states (intake_id, diet_plan_id, logged_date, meal_key);
+CREATE TABLE IF NOT EXISTS daily_water_logs (
+  id serial PRIMARY KEY,
+  intake_id integer NOT NULL,
+  logged_date text NOT NULL,
+  cups integer NOT NULL DEFAULT 0,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS daily_water_logs_unique_idx
+  ON daily_water_logs (intake_id, logged_date);
 CREATE TABLE IF NOT EXISTS intakes (
   id serial PRIMARY KEY,
   name text NOT NULL,
@@ -243,6 +265,7 @@ ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS notes text;
 ALTER TABLE calculations ADD COLUMN IF NOT EXISTS resolved boolean NOT NULL DEFAULT false;
 ALTER TABLE diet_plans ADD COLUMN IF NOT EXISTS intake_id integer;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS targets_confirmed boolean NOT NULL DEFAULT false;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS water_goal_liters double precision NOT NULL DEFAULT 2.5;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS training_type text NOT NULL DEFAULT 'floor';
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS floor_package_id text;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS inbody_file text;
@@ -282,6 +305,8 @@ UPDATE exercises SET name='Leg Extension' WHERE name='ليج اكستنشن';
 UPDATE exercises SET name='Seated Leg Curl' WHERE name='ليج كيرل جالس';
 UPDATE exercises SET name='Hip Thrust' WHERE name='هيب ثراست';
 UPDATE exercises SET name='Leg Press' WHERE name='ليغ برس';
+UPDATE exercises SET muscle_group='Lower Body / Leg Warm-up'
+  WHERE name='World''s Greatest Stretch' AND muscle_group='Warm-up';
 `;
 
 let promise: Promise<void> | null = null;

@@ -7,8 +7,9 @@ import {
   serial,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
-import type { Meal, WorkoutDay } from "@/lib/plans";
+import type { DietItem, Meal, WorkoutDay } from "@/lib/plans";
 
 /** إعدادات عامة (مثل كلمة سر لوحة المدرب) — قابلة للتغيير من اللوحة */
 export const settings = pgTable("settings", {
@@ -121,6 +122,7 @@ export const intakes = pgTable("intakes", {
   status: text("status").notNull().default("new"), // new | reviewing | active | paused
   /** هل حدّد المدرب الأهداف (سعرات + ماكروز) فعلاً؟ شرط فتح المكتبات للعميل */
   targetsConfirmed: boolean("targets_confirmed").notNull().default(false),
+  waterGoalLiters: real("water_goal_liters").notNull().default(2.5),
   trainingType: text("training_type").notNull().default("floor"),
   floorPackageId: text("floor_package_id"),
   inbodyFile: text("inbody_file"),
@@ -275,6 +277,52 @@ export const workoutProgress = pgTable("workout_progress", {
     .defaultNow(),
 });
 
+/** بدائل الوجبات وحالة الإنجاز الخاصة بالمتدرب لهذا اليوم */
+export const dailyMealStates = pgTable(
+  "daily_meal_states",
+  {
+    id: serial("id").primaryKey(),
+    intakeId: integer("intake_id").notNull(),
+    dietPlanId: integer("diet_plan_id").notNull(),
+    loggedDate: text("logged_date").notNull(),
+    mealKey: text("meal_key").notNull(),
+    mealName: text("meal_name").notNull(),
+    items: jsonb("items").$type<DietItem[]>().notNull(),
+    completed: boolean("completed").notNull().default(false),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    uniqueDailyMeal: uniqueIndex("daily_meal_states_unique_idx").on(
+      table.intakeId,
+      table.dietPlanId,
+      table.loggedDate,
+      table.mealKey,
+    ),
+  }),
+);
+
+/** استهلاك المياه اليومي بوحدة أكواب 250 مل */
+export const dailyWaterLogs = pgTable(
+  "daily_water_logs",
+  {
+    id: serial("id").primaryKey(),
+    intakeId: integer("intake_id").notNull(),
+    loggedDate: text("logged_date").notNull(),
+    cups: integer("cups").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    uniqueDailyWater: uniqueIndex("daily_water_logs_unique_idx").on(
+      table.intakeId,
+      table.loggedDate,
+    ),
+  }),
+);
+
 export type SettingRow = typeof settings.$inferSelect;
 export type RecipeRow = typeof recipes.$inferSelect;
 export type IntakeRow = typeof intakes.$inferSelect;
@@ -288,3 +336,5 @@ export type TransformationRow = typeof transformations.$inferSelect;
 export type DietPlanRow = typeof dietPlans.$inferSelect;
 export type WorkoutPlanRow = typeof workoutPlans.$inferSelect;
 export type WorkoutProgressRow = typeof workoutProgress.$inferSelect;
+export type DailyMealStateRow = typeof dailyMealStates.$inferSelect;
+export type DailyWaterLogRow = typeof dailyWaterLogs.$inferSelect;

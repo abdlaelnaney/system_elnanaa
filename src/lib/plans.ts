@@ -103,8 +103,11 @@ export const MUSCLE_GROUPS = [
   "كارديو",
   "Home Workouts",
   "Warm-up",
+  "Rotator Cuff & Shoulder Stabilizers",
+  "Lower Body / Leg Warm-up",
   "Mobility & Flexibility",
   "Disc Injury / Back-Friendly",
+  "Posture / Rounded Shoulders & Scapular Winging",
 ] as const;
 
 export const FOOD_CATEGORIES = [
