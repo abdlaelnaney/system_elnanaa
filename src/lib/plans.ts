@@ -101,6 +101,7 @@ export const MUSCLE_GROUPS = [
   "تراي",
   "بطن",
   "كارديو",
+  "Home Workouts",
   "Warm-up",
   "Mobility & Flexibility",
   "Disc Injury / Back-Friendly",

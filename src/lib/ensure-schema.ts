@@ -127,6 +127,20 @@ CREATE TABLE IF NOT EXISTS workout_plans (
   notes text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS workout_progress (
+  id serial PRIMARY KEY,
+  intake_id integer NOT NULL,
+  day_title text NOT NULL,
+  exercise_name text NOT NULL,
+  weight_kg double precision NOT NULL DEFAULT 0,
+  sets integer NOT NULL,
+  reps integer NOT NULL,
+  rest_seconds integer NOT NULL DEFAULT 0,
+  notes text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS workout_progress_intake_exercise_created_idx
+  ON workout_progress (intake_id, exercise_name, created_at DESC);
 CREATE TABLE IF NOT EXISTS intakes (
   id serial PRIMARY KEY,
   name text NOT NULL,

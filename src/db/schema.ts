@@ -259,6 +259,22 @@ export const workoutPlans = pgTable("workout_plans", {
     .defaultNow(),
 });
 
+/** سجل جلسات التمرين لدعم متابعة الحمل التدريجي */
+export const workoutProgress = pgTable("workout_progress", {
+  id: serial("id").primaryKey(),
+  intakeId: integer("intake_id").notNull(),
+  dayTitle: text("day_title").notNull(),
+  exerciseName: text("exercise_name").notNull(),
+  weightKg: real("weight_kg").notNull().default(0),
+  sets: integer("sets").notNull(),
+  reps: integer("reps").notNull(),
+  restSeconds: integer("rest_seconds").notNull().default(0),
+  notes: text("notes"),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 export type SettingRow = typeof settings.$inferSelect;
 export type RecipeRow = typeof recipes.$inferSelect;
 export type IntakeRow = typeof intakes.$inferSelect;
@@ -271,3 +287,4 @@ export type ExerciseRow = typeof exercises.$inferSelect;
 export type TransformationRow = typeof transformations.$inferSelect;
 export type DietPlanRow = typeof dietPlans.$inferSelect;
 export type WorkoutPlanRow = typeof workoutPlans.$inferSelect;
+export type WorkoutProgressRow = typeof workoutProgress.$inferSelect;

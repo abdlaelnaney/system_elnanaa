@@ -1,6 +1,15 @@
 "use client";
 
-import type { CheckinRow, DietPlanRow, FoodRow, IntakeRow, MealLogRow, RecipeRow, WorkoutPlanRow } from "@/db/schema";
+import type {
+  CheckinRow,
+  DietPlanRow,
+  FoodRow,
+  IntakeRow,
+  MealLogRow,
+  RecipeRow,
+  WorkoutPlanRow,
+  WorkoutProgressRow,
+} from "@/db/schema";
 import { INTAKE_GOAL_LABELS, type IntakeGoal } from "@/lib/calories";
 import { computeTotals, mealOptions, optionTotals, type Meal } from "@/lib/plans";
 import {
@@ -19,6 +28,8 @@ import {
   Scale,
   Trash2,
   TrendingDown,
+  TrendingUp,
+  Timer,
   UtensilsCrossed,
   Dumbbell,
   Video,
@@ -33,6 +44,7 @@ interface ClientData {
   intake: IntakeRow;
   dietPlan: DietPlanRow | null;
   workoutPlan: WorkoutPlanRow | null;
+  workoutProgress: WorkoutProgressRow[];
   checkins: CheckinRow[];
   unlocked: boolean;
   unlockReason: string | null;
@@ -190,6 +202,26 @@ export default function ClientPortal() {
     } finally {
       setLogBusy(false);
     }
+  }
+
+  async function saveWorkoutProgress(
+    payload: Omit<WorkoutProgressRow, "id" | "createdAt" | "intakeId">,
+  ) {
+    if (!data) return;
+    const res = await fetch("/api/workout-progress", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, intakeId: data.intake.id, phone }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.ok) {
+      throw new Error(json.error ?? "تعذّر حفظ جلسة التمرين");
+    }
+    setData((current) =>
+      current
+        ? { ...current, workoutProgress: [json.data as WorkoutProgressRow, ...current.workoutProgress] }
+        : current,
+    );
   }
 
   async function sendCheckin(e: React.FormEvent) {
@@ -493,24 +525,22 @@ export default function ClientPortal() {
               {(data.workoutPlan.days as { title: string; entries: { name: string; muscleGroup: string; sets: number; reps: string; videoUrl?: string | null }[] }[]).map((day, di) => (
                 <div key={di} className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-3.5">
                   <h3 className="text-sm font-extrabold text-gold-300">{day.title}</h3>
-                  <ul className="mt-2 space-y-1.5">
+                  <div className="mt-3 space-y-3">
                     {day.entries.map((entry, ei) => (
-                      <li key={ei} className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-bone/60">
-                        <span className="flex min-w-0 items-center gap-2 font-bold text-bone/85">
-                          <span className="truncate">{ei + 1}. {entry.name}</span>
-                          <button
-                            type="button"
-                            onClick={() => setPlayingExercise({ name: entry.name, videoUrl: entry.videoUrl ?? null })}
-                            className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-white/10 text-bone/45 transition hover:border-gold-500/50 hover:text-gold-300"
-                            aria-label={`تشغيل فيديو ${entry.name}`}
-                          >
-                            <Video size={13} />
-                          </button>
-                        </span>
-                        <span className="font-black text-gold-300/80">{entry.sets} × {entry.reps}</span>
-                      </li>
+                      <WorkoutExerciseLogger
+                        key={`${di}-${ei}`}
+                        dayTitle={day.title}
+                        exerciseName={entry.name}
+                        muscleGroup={entry.muscleGroup}
+                        plannedSets={entry.sets}
+                        plannedReps={entry.reps}
+                        history={data.workoutProgress.filter((log) => log.exerciseName === entry.name)}
+                        isEnglish={isEnglish}
+                        onPlayVideo={() => setPlayingExercise({ name: entry.name, videoUrl: entry.videoUrl ?? null })}
+                        onSave={saveWorkoutProgress}
+                      />
                     ))}
-                  </ul>
+                  </div>
                 </div>
               ))}
             </div>
@@ -708,6 +738,246 @@ export default function ClientPortal() {
 }
 
 /* ====================== مكوّنات مساعدة ====================== */
+
+function WorkoutExerciseLogger({
+  dayTitle,
+  exerciseName,
+  muscleGroup,
+  plannedSets,
+  plannedReps,
+  history,
+  isEnglish,
+  onPlayVideo,
+  onSave,
+}: {
+  dayTitle: string;
+  exerciseName: string;
+  muscleGroup: string;
+  plannedSets: number;
+  plannedReps: string;
+  history: WorkoutProgressRow[];
+  isEnglish: boolean;
+  onPlayVideo: () => void;
+  onSave: (payload: Omit<WorkoutProgressRow, "id" | "createdAt" | "intakeId">) => Promise<void>;
+}) {
+  const [weightKg, setWeightKg] = useState("0");
+  const [sets, setSets] = useState(String(plannedSets));
+  const [reps, setReps] = useState(String(Number.parseInt(plannedReps, 10) || 10));
+  const [restSeconds, setRestSeconds] = useState("90");
+  const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [timerSeconds, setTimerSeconds] = useState(0);
+  const recent = [...history].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+  const latest = recent[0];
+  const previous = recent[1];
+  const latestVolume = latest ? latest.weightKg * latest.sets * latest.reps : 0;
+  const previousVolume = previous ? previous.weightKg * previous.sets * previous.reps : 0;
+  const volumeChange = Math.round(latestVolume - previousVolume);
+  const weightChange = latest && previous ? latest.weightKg - previous.weightKg : 0;
+  const repsChange = latest && previous ? latest.reps - previous.reps : 0;
+  const improved = weightChange > 0 || repsChange > 0 || volumeChange > 0;
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const timer = window.setInterval(() => {
+      setTimerSeconds((current) => {
+        if (current <= 1) {
+          setTimerRunning(false);
+          return 0;
+        }
+        return current - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [timerRunning]);
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await onSave({
+        dayTitle,
+        exerciseName,
+        weightKg: Number(weightKg),
+        sets: Number(sets),
+        reps: Number(reps),
+        restSeconds: Number(restSeconds),
+        notes: notes.trim() || null,
+      });
+      setNotes("");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Could not save this session.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function toggleRestTimer() {
+    if (timerRunning) {
+      setTimerRunning(false);
+      setTimerSeconds(0);
+      return;
+    }
+    const duration = Number(restSeconds);
+    if (Number.isInteger(duration) && duration > 0) {
+      setTimerSeconds(duration);
+      setTimerRunning(true);
+    }
+  }
+
+  return (
+    <article className="rounded-2xl border border-white/[0.07] bg-coal-950/45 p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h4 className="truncate text-xs font-black text-bone/90">{exerciseName}</h4>
+          <p className="mt-1 text-[10px] font-semibold text-bone/45">
+            {muscleGroup} · {isEnglish ? "Plan" : "الخطة"}: {plannedSets} × {plannedReps}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onPlayVideo}
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-white/10 px-3 text-[10px] font-bold text-bone/55 transition hover:border-gold-500/40 hover:text-gold-300"
+          aria-label={`${isEnglish ? "Play video for" : "تشغيل فيديو"} ${exerciseName}`}
+        >
+          <Video size={13} />
+          {isEnglish ? "Video" : "فيديو"}
+        </button>
+      </div>
+
+      <form onSubmit={submit} className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <label className="text-[9px] font-bold text-bone/50">
+          {isEnglish ? "Weight (kg)" : "الوزن (kg)"}
+          <input
+            required
+            type="number"
+            min="0"
+            max="1000"
+            step="0.25"
+            value={weightKg}
+            onChange={(event) => setWeightKg(event.target.value)}
+            className="field mt-1 !px-2.5 !py-2 text-xs"
+          />
+        </label>
+        <label className="text-[9px] font-bold text-bone/50">
+          {isEnglish ? "Sets" : "المجاميع"}
+          <input
+            required
+            type="number"
+            min="1"
+            max="30"
+            step="1"
+            value={sets}
+            onChange={(event) => setSets(event.target.value)}
+            className="field mt-1 !px-2.5 !py-2 text-xs"
+          />
+        </label>
+        <label className="text-[9px] font-bold text-bone/50">
+          {isEnglish ? "Reps" : "العدات"}
+          <input
+            required
+            type="number"
+            min="1"
+            max="200"
+            step="1"
+            value={reps}
+            onChange={(event) => setReps(event.target.value)}
+            className="field mt-1 !px-2.5 !py-2 text-xs"
+          />
+        </label>
+        <label className="text-[9px] font-bold text-bone/50">
+          {isEnglish ? "Rest (sec)" : "الراحة (ثانية)"}
+          <input
+            required
+            type="number"
+            min="0"
+            max="3600"
+            step="1"
+            value={restSeconds}
+            onChange={(event) => setRestSeconds(event.target.value)}
+            className="field mt-1 !px-2.5 !py-2 text-xs"
+          />
+        </label>
+        <label className="col-span-2 text-[9px] font-bold text-bone/50 sm:col-span-3">
+          {isEnglish ? "Quick note (optional)" : "ملاحظة سريعة (اختياري)"}
+          <input
+            value={notes}
+            maxLength={500}
+            onChange={(event) => setNotes(event.target.value)}
+            className="field mt-1 !px-2.5 !py-2 text-xs"
+            placeholder={isEnglish ? "How did this set feel?" : "كيف كان أداؤك؟"}
+          />
+        </label>
+        <div className="col-span-2 flex items-end gap-2 sm:col-span-1">
+          <button
+            type="button"
+            onClick={toggleRestTimer}
+            disabled={!timerRunning && Number(restSeconds) <= 0}
+            className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-gold-500/30 px-2 text-[10px] font-black text-gold-300 disabled:opacity-40"
+          >
+            <Timer size={13} />
+            {timerRunning
+              ? `${timerSeconds}s`
+              : isEnglish ? "Start rest" : "ابدأ الراحة"}
+          </button>
+          <button
+            type="submit"
+            disabled={busy}
+            className="min-h-10 flex-1 rounded-xl bg-gold-500 px-2 text-[10px] font-black text-coal-950 disabled:opacity-50"
+          >
+            {busy ? "…" : isEnglish ? "Save session" : "حفظ الجلسة"}
+          </button>
+        </div>
+      </form>
+
+      {error && <p role="alert" className="mt-2 text-[10px] font-bold text-red-300">{error}</p>}
+
+      {recent.length > 0 && (
+        <div className="mt-3 border-t border-white/[0.07] pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h5 className="text-[10px] font-black text-bone/70">
+              {isEnglish ? `Progress history (${recent.length})` : `سجل التطور (${recent.length})`}
+            </h5>
+            {previous && (
+              <span className={`inline-flex flex-wrap items-center gap-1 rounded-full px-2 py-1 text-[9px] font-black ${
+                improved ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-200"
+              }`}>
+                <TrendingUp size={11} />
+                {isEnglish ? "Change" : "التغيير"}: {isEnglish ? "weight" : "وزن"} {weightChange > 0 ? "+" : ""}{weightChange.toFixed(2)} kg ·
+                {" "}{isEnglish ? "reps" : "عدات"} {repsChange > 0 ? "+" : ""}{repsChange} ·
+                {" "}{isEnglish ? "volume" : "حجم"} {volumeChange > 0 ? "+" : ""}{volumeChange}
+              </span>
+            )}
+          </div>
+          <div className="mt-2 space-y-1.5">
+            {recent.slice(0, 5).map((log) => (
+              <div key={log.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-white/[0.025] px-2.5 py-2 text-[9px]">
+                <span className="font-bold text-bone/55">
+                  {new Intl.DateTimeFormat(isEnglish ? "en" : "ar-EG", { dateStyle: "medium" }).format(new Date(log.createdAt))}
+                </span>
+                <span className="font-black text-bone/80" dir="ltr">
+                  {log.weightKg} kg · {log.sets} × {log.reps}
+                </span>
+                <span className="font-bold text-bone/50" dir="ltr">
+                  {log.restSeconds}s {isEnglish ? "rest" : "راحة"}
+                </span>
+                <span className="font-bold text-gold-300/80" dir="ltr">
+                  {isEnglish ? "Volume" : "الحجم"}: {Math.round(log.weightKg * log.sets * log.reps)}
+                </span>
+                {log.notes && <p className="w-full text-start font-semibold text-bone/55">{log.notes}</p>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </article>
+  );
+}
 
 function Progress({ label, unit, value, target, remaining, big }: {
   label: string; unit: string; value: number; target: number; remaining: number; big?: boolean;

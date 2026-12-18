@@ -1,6 +1,6 @@
 "use client";
 
-import type { SubscriptionRow } from "@/db/schema";
+import type { SubscriptionRow, WorkoutProgressRow } from "@/db/schema";
 import { PACKAGE_OPTIONS } from "@/lib/calories";
 import { resolveUpload } from "@/lib/plans";
 import {
@@ -8,12 +8,20 @@ import {
   CreditCard,
   FileText,
   Phone,
+  TrendingUp,
   UserRound,
   Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { EmptyState, LoadingGrid } from "./ui";
 import type { CalcPrefill } from "./CoachCalculator";
+import { useUiLanguage } from "@/lib/ui-language";
+
+type ProgressSummary = Pick<
+  WorkoutProgressRow,
+  "id" | "dayTitle" | "exerciseName" | "weightKg" | "sets" | "reps" | "restSeconds" | "notes" | "createdAt"
+>;
+type CoachSubscription = SubscriptionRow & { workoutProgress: ProgressSummary[] };
 
 const SUB_STATUS: Record<string, { label: string; classes: string }> = {
   pending: { label: "قيد المراجعة", classes: "border-yellow-400/40 bg-yellow-500/10 text-yellow-200" },
@@ -21,8 +29,8 @@ const SUB_STATUS: Record<string, { label: string; classes: string }> = {
   done: { label: "منتهي", classes: "border-white/20 bg-white/5 text-bone/60" },
 };
 
-function fmtDate(value: string | Date) {
-  return new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium" }).format(new Date(value));
+function fmtDate(value: string | Date, isEnglish: boolean) {
+  return new Intl.DateTimeFormat(isEnglish ? "en" : "ar-EG", { dateStyle: "medium" }).format(new Date(value));
 }
 
 export default function ClientRequests({
@@ -32,7 +40,8 @@ export default function ClientRequests({
   headers: Record<string, string>;
   onPrefill: (prefill: CalcPrefill) => void;
 }) {
-  const [subs, setSubs] = useState<SubscriptionRow[]>([]);
+  const isEnglish = useUiLanguage() === "en";
+  const [subs, setSubs] = useState<CoachSubscription[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -137,7 +146,7 @@ export default function ClientRequests({
                       <span>
                         {sub.weight} كجم • {sub.height} سم
                       </span>
-                      <span>{fmtDate(sub.createdAt)}</span>
+                      <span>{fmtDate(sub.createdAt, isEnglish)}</span>
                     </div>
                   </div>
                   <span className={`rounded-full border px-3 py-1.5 text-[10px] font-black ${status.classes}`}>
@@ -215,6 +224,41 @@ export default function ClientRequests({
                       </a>
                     ))}
                   </div>
+                )}
+
+                {sub.workoutProgress.length > 0 && (
+                  <section className="mt-4 rounded-2xl border border-gold-500/20 bg-gold-500/[0.04] p-3.5">
+                    <h4 className="flex items-center gap-2 text-[11px] font-black text-gold-200">
+                      <TrendingUp size={14} />
+                      {isEnglish ? "Progress history — recent sessions" : "سجل التطور — آخر الجلسات"}
+                    </h4>
+                    <div className="mt-2.5 space-y-2">
+                      {sub.workoutProgress.map((session, index) => {
+                        const volume = session.weightKg * session.sets * session.reps;
+                        const previous = sub.workoutProgress
+                          .slice(index + 1)
+                          .find((item) => item.exerciseName === session.exerciseName);
+                        const change = previous
+                          ? volume - previous.weightKg * previous.sets * previous.reps
+                          : null;
+                        return (
+                          <div key={session.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-black/10 px-3 py-2 text-[9px]">
+                            <span className="font-bold text-bone/55">
+                              {fmtDate(session.createdAt, isEnglish)} · {session.dayTitle}
+                            </span>
+                            <span className="font-black text-bone/80">
+                              {session.exerciseName} — {session.weightKg} kg · {session.sets} × {session.reps} · {session.restSeconds}s rest
+                            </span>
+                            <span className="font-black text-gold-300">
+                              {isEnglish ? "Volume" : "الحجم"} {Math.round(volume)}
+                              {change !== null && ` (${change > 0 ? "+" : ""}${Math.round(change)})`}
+                            </span>
+                            {session.notes && <p className="w-full text-start font-semibold text-bone/50">{session.notes}</p>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
                 )}
 
                 <div className="mt-5 flex flex-wrap gap-2 border-t border-white/5 pt-4">

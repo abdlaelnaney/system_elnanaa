@@ -5,6 +5,7 @@ import { MUSCLE_GROUPS } from "@/lib/plans";
 import { Dumbbell, Loader2, Pencil, Plus, Search, Trash2, Video, X } from "lucide-react";
 import { getEmbedUrl, parseVideoUrl } from "@/lib/video";
 import { useEffect, useMemo, useState } from "react";
+import { useUiLanguage } from "@/lib/ui-language";
 import { CoachBadge, EmptyState, LoadingGrid, Modal } from "./ui";
 
 const MUSCLE_COLORS: Record<string, string> = {
@@ -19,13 +20,53 @@ const MUSCLE_COLORS: Record<string, string> = {
   "Warm-up": "border-orange-400/30 bg-orange-500/10 text-orange-200",
   "Mobility & Flexibility": "border-teal-400/30 bg-teal-500/10 text-teal-200",
   "Disc Injury / Back-Friendly": "border-blue-400/30 bg-blue-500/10 text-blue-200",
+  "Home Workouts": "border-fuchsia-400/30 bg-fuchsia-500/10 text-fuchsia-200",
 };
 
+const EXERCISE_SECTIONS = [
+  { id: "chest", ar: "الصدر", en: "Chest", groups: ["صدر"] },
+  { id: "back", ar: "الظهر", en: "Back", groups: ["ظهر"] },
+  { id: "shoulders", ar: "الأكتاف", en: "Shoulders", groups: ["كتف"] },
+  { id: "arms", ar: "الذراعان (باي / تراي)", en: "Arms (Biceps / Triceps)", groups: ["باي", "تراي"] },
+  { id: "legs", ar: "الأرجل", en: "Legs", groups: ["أرجل"], names: ["Bulgarian Split Squat", "Glute Bridge"] as readonly string[] },
+  { id: "core", ar: "الجذع / البطن", en: "Core / Abs", groups: ["بطن"] },
+  { id: "cardio", ar: "الكارديو", en: "Cardio", groups: ["كارديو"] },
+  { id: "home", ar: "تمارين منزلية", en: "Home Workouts", groups: ["Home Workouts"] },
+  { id: "warmup", ar: "التسخين", en: "Warm-up", groups: ["Warm-up"] },
+  { id: "mobility", ar: "المرونة والإطالة", en: "Mobility & Flexibility", groups: ["Mobility & Flexibility"] },
+  { id: "back-friendly", ar: "ملائمة للظهر والغضروف", en: "Disc Injury / Back-Friendly", groups: ["Disc Injury / Back-Friendly"] },
+] as const;
+
+function isInSection(exercise: ExerciseRow, sectionId: string) {
+  const section = EXERCISE_SECTIONS.find((item) => item.id === sectionId);
+  return Boolean(section && (
+    (section.groups as readonly string[]).includes(exercise.muscleGroup) ||
+    ("names" in section && section.names.includes(exercise.name))
+  ));
+}
+
+function muscleGroupLabel(group: string, isEnglish: boolean) {
+  if (!isEnglish) return group === "Home Workouts" ? "تمارين منزلية" : group;
+  const labels: Record<string, string> = {
+    صدر: "Chest",
+    ظهر: "Back",
+    أرجل: "Legs",
+    كتف: "Shoulders",
+    باي: "Biceps",
+    تراي: "Triceps",
+    بطن: "Core / Abs",
+    كارديو: "Cardio",
+    "Home Workouts": "Home Workouts",
+  };
+  return labels[group] ?? group;
+}
+
 export default function ExercisesLibrary({ headers }: { headers: Record<string, string> }) {
+  const isEnglish = useUiLanguage() === "en";
   const [exercises, setExercises] = useState<ExerciseRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
-  const [group, setGroup] = useState("الكل");
+  const [group, setGroup] = useState("all");
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({ name: "", muscleGroup: "صدر", videoUrl: "" });
   const [editingVideo, setEditingVideo] = useState<ExerciseRow | null>(null);
@@ -53,7 +94,7 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
   const filtered = useMemo(() => {
     const q = query.trim();
     return exercises.filter((e) => {
-      if (group !== "الكل" && e.muscleGroup !== group) return false;
+      if (group !== "all" && !isInSection(e, group)) return false;
       if (q && !e.name.toLowerCase().includes(q.toLowerCase())) return false;
       return true;
     });
@@ -101,7 +142,7 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
           <div>
             <h2 className="text-sm font-black sm:text-base">مكتبة التمارين</h2>
             <p className="mt-0.5 text-[11px] text-bone/45">
-              {exercises.length} تمرين مصنّف حسب {MUSCLE_GROUPS.length} مجموعات عضلية
+              {exercises.length} {isEnglish ? "exercises across" : "تمريناً ضمن"} {EXERCISE_SECTIONS.length} {isEnglish ? "sections" : "أقسام"}
             </p>
           </div>
         </div>
@@ -127,20 +168,29 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
             placeholder="ابحث في المكتبة…"
           />
         </div>
-        <div className="-mx-1 flex flex-wrap gap-2 px-1">
-          {["الكل", ...MUSCLE_GROUPS].map((g) => (
+        <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          {[{ id: "all", ar: "الكل", en: "All Exercises" }, ...EXERCISE_SECTIONS].map((section) => {
+            const count = section.id === "all"
+              ? exercises.length
+              : exercises.filter((exercise) => isInSection(exercise, section.id)).length;
+            const selected = group === section.id;
+            return (
             <button
-              key={g}
-              onClick={() => setGroup(g)}
-              className={`rounded-full px-3.5 py-2 text-[11px] font-black transition ${
-                group === g
+              key={section.id}
+              onClick={() => setGroup(section.id)}
+              className={`flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-start text-[10px] font-black transition sm:text-[11px] ${
+                selected
                   ? "bg-gold-500 text-coal-950"
-                  : "border border-white/10 text-bone/55 hover:border-gold-500/40 hover:text-gold-300"
+                  : "border-white/10 bg-white/[0.02] text-bone/60 hover:border-gold-500/40 hover:text-gold-300"
               }`}
             >
-              {g}
+              <span>{isEnglish ? section.en : section.ar}</span>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] ${selected ? "bg-coal-950/15" : "bg-white/[0.06]"}`}>
+                {count}
+              </span>
             </button>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -167,7 +217,7 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
                       "border-white/20 bg-white/5 text-bone/60"
                     }`}
                   >
-                    {exercise.muscleGroup}
+                    {muscleGroupLabel(exercise.muscleGroup, isEnglish)}
                   </span>
                   {exercise.isCustom && <CoachBadge tone="green">مخصص</CoachBadge>}
                 </span>
@@ -234,7 +284,7 @@ export default function ExercisesLibrary({ headers }: { headers: Record<string, 
                       : "border border-white/10 text-bone/55"
                   }`}
                 >
-                  {g}
+                  {muscleGroupLabel(g, isEnglish)}
                 </button>
               ))}
             </div>

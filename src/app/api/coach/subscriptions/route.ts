@@ -1,9 +1,8 @@
 import { db } from "@/db";
-import { subscriptions } from "@/db/schema";
+import { intakes, subscriptions, workoutProgress } from "@/db/schema";
 import { isCoachAuthorized, unauthorized } from "@/lib/coach-auth";
 import { ensureSchema } from "@/lib/ensure-schema";
-import { and, desc, eq } from "drizzle-orm";
-import { intakes } from "@/db/schema";
+import { and, desc, eq, inArray } from "drizzle-orm";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +16,51 @@ export async function GET(req: Request) {
       .from(subscriptions)
       .orderBy(desc(subscriptions.createdAt))
       .limit(200);
-    return Response.json({ ok: true, data: rows });
+    const phones = Array.from(new Set(rows.map((row) => row.phone)));
+    const clientIntakes = phones.length > 0
+      ? await db
+          .select({ id: intakes.id, name: intakes.name, phone: intakes.phone, createdAt: intakes.createdAt })
+          .from(intakes)
+          .where(inArray(intakes.phone, phones))
+          .orderBy(desc(intakes.createdAt))
+          .limit(500)
+      : [];
+    const intakeByClient = new Map<string, number>();
+    for (const intake of clientIntakes) {
+      const key = `${intake.name}\u0000${intake.phone}`;
+      if (!intakeByClient.has(key)) intakeByClient.set(key, intake.id);
+    }
+    const intakeIds = Array.from(new Set(intakeByClient.values()));
+    const progressRows = intakeIds.length > 0
+      ? await db
+          .select({
+            id: workoutProgress.id,
+            intakeId: workoutProgress.intakeId,
+            dayTitle: workoutProgress.dayTitle,
+            exerciseName: workoutProgress.exerciseName,
+            weightKg: workoutProgress.weightKg,
+            sets: workoutProgress.sets,
+            reps: workoutProgress.reps,
+            restSeconds: workoutProgress.restSeconds,
+            notes: workoutProgress.notes,
+            createdAt: workoutProgress.createdAt,
+          })
+          .from(workoutProgress)
+          .where(inArray(workoutProgress.intakeId, intakeIds))
+          .orderBy(desc(workoutProgress.createdAt))
+          .limit(2000)
+      : [];
+    const recentByIntake = new Map<number, typeof progressRows>();
+    for (const progress of progressRows) {
+      const recent = recentByIntake.get(progress.intakeId) ?? [];
+      if (recent.length < 5) recent.push(progress);
+      recentByIntake.set(progress.intakeId, recent);
+    }
+    const data = rows.map((row) => {
+      const intakeId = intakeByClient.get(`${row.name}\u0000${row.phone}`);
+      return { ...row, workoutProgress: intakeId ? recentByIntake.get(intakeId) ?? [] : [] };
+    });
+    return Response.json({ ok: true, data });
   } catch (error) {
     console.error("GET /api/coach/subscriptions", error);
     return Response.json({ ok: false, error: "خطأ في الخادم" }, { status: 500 });

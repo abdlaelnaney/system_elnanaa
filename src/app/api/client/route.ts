@@ -1,5 +1,15 @@
 import { db } from "@/db";
-import { checkins, dietPlans, exercises, foods, intakes, mealLogs, recipes, workoutPlans } from "@/db/schema";
+import {
+  checkins,
+  dietPlans,
+  exercises,
+  foods,
+  intakes,
+  mealLogs,
+  recipes,
+  workoutPlans,
+  workoutProgress,
+} from "@/db/schema";
 import { ensureSchema } from "@/lib/ensure-schema";
 import { and, desc, eq } from "drizzle-orm";
 
@@ -113,6 +123,13 @@ export async function GET(req: Request) {
       .where(eq(checkins.intakeId, intake.id));
     followups.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
+    const progressLogs = await db
+      .select()
+      .from(workoutProgress)
+      .where(eq(workoutProgress.intakeId, intake.id))
+      .orderBy(desc(workoutProgress.createdAt))
+      .limit(300);
+
     // هل المكتبات مفتوحة لهذا العميل؟
     const unlocked = intake.status === "active" && intake.targetsConfirmed;
 
@@ -155,6 +172,7 @@ export async function GET(req: Request) {
         intake,
         dietPlan: dietPlan ?? null,
         workoutPlan: clientWorkoutPlan,
+        workoutProgress: progressLogs,
         checkins: followups,
         unlocked,
         unlockReason:

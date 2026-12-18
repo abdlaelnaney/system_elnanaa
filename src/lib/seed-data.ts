@@ -308,7 +308,7 @@ export const EXTRA_RECIPE_SEED: RecipeSeed[] = [
 export const EXERCISE_SEED: ExerciseSeed[] = [
   ["Barbell Bench Press","صدر"],["Incline Barbell Bench Press","صدر"],["Dumbbell Bench Press","صدر"],["Incline Dumbbell Press","صدر"],["Flat Dumbbell Fly","صدر"],["Incline Dumbbell Fly","صدر"],["Cable Fly","صدر"],["Pec Deck","صدر"],["Cable Crossover","صدر"],["Push-up","صدر"],["Chest Dip","صدر"],
   ["Pull-up","ظهر"],["Wide-grip Lat Pulldown","ظهر"],["Close-grip Lat Pulldown","ظهر"],["Barbell Row","ظهر"],["Single-arm Dumbbell Row","ظهر"],["Seated Cable Row","ظهر"],["Face Pull","ظهر"],["Deadlift","ظهر"],["Hyperextension","ظهر"],["Dumbbell Shrug","ظهر"],
-  ["Barbell Squat","أرجل"],["Dumbbell Squat","أرجل"],["Front Squat","أرجل"],["Leg Press","أرجل"],["Walking Lunge","أرجل"],["Bulgarian Split Squat","أرجل"],["Romanian Deadlift","أرجل"],["Leg Extension","أرجل"],["Lying Leg Curl","أرجل"],["Seated Leg Curl","أرجل"],["Standing Calf Raise","أرجل"],["Seated Calf Raise","أرجل"],["Hip Thrust","أرجل"],["Glute Bridge","أرجل"],
+  ["Barbell Squat","أرجل"],["Dumbbell Squat","أرجل"],["Front Squat","أرجل"],["Leg Press","أرجل"],["Walking Lunge","أرجل"],["Bulgarian Split Squat","Home Workouts"],["Romanian Deadlift","أرجل"],["Leg Extension","أرجل"],["Lying Leg Curl","أرجل"],["Seated Leg Curl","أرجل"],["Standing Calf Raise","أرجل"],["Seated Calf Raise","أرجل"],["Hip Thrust","أرجل"],["Glute Bridge","Home Workouts"],
   ["Barbell Shoulder Press","كتف"],["Seated Dumbbell Shoulder Press","كتف"],["Arnold Press","كتف"],["Lateral Raise","كتف"],["Front Raise","كتف"],["Rear Delt Fly","كتف"],["Cable Lateral Raise","كتف"],["Wide-grip Upright Row","كتف"],["Dumbbell Upright Row","كتف"],
   ["Barbell Curl","باي"],["EZ Bar Curl","باي"],["Dumbbell Curl","باي"],["Hammer Curl","باي"],["Concentration Curl","باي"],["Cable Curl","باي"],["Incline Dumbbell Curl","باي"],["21s Biceps Curl","باي"],
   ["Cable Pushdown","تراي"],["Rope Pushdown","تراي"],["Overhead Dumbbell Extension","تراي"],["Overhead Cable Extension","تراي"],["Kickback","تراي"],["Bench Dip","تراي"],["Close-grip Bench Press","تراي"],["Skull Crusher","تراي"],
@@ -317,6 +317,7 @@ export const EXERCISE_SEED: ExerciseSeed[] = [
   ["Arm Circles","Warm-up"],["Bodyweight Squat","Warm-up"],["World's Greatest Stretch","Warm-up"],
   ["Cat-Cow Stretch","Mobility & Flexibility"],["90/90 Hip Switch","Mobility & Flexibility"],["Thoracic Rotation","Mobility & Flexibility"],
   ["Bird Dog","Disc Injury / Back-Friendly"],["Dead Bug","Disc Injury / Back-Friendly"],["McGill Curl-Up","Disc Injury / Back-Friendly"],
+  ["Push-Ups","Home Workouts"],["Bodyweight Squats","Home Workouts"],["Reverse Lunges","Home Workouts"],["Forearm Plank","Home Workouts"],["Mountain Climbers","Home Workouts"],["Inverted Rows","Home Workouts"],["Chair Dips","Home Workouts"],["Superman Hold","Home Workouts"],["Pike Push-Ups","Home Workouts"],["Wall Sit","Home Workouts"],
 ];
 
 export const TRANSFORMATION_SEED = [
