@@ -51,6 +51,8 @@ export interface CalcPrefill {
   weight: number;
   height: number;
   goal: string;
+  intakeId?: number | null;
+  activityLevel?: ActivityKey;
 }
 
 interface CalcSuccess {
@@ -136,6 +138,7 @@ export default function CoachCalculator({
     setGender(prefill.gender);
     setWeight(String(prefill.weight));
     setHeight(String(prefill.height));
+    if (prefill.activityLevel) setActivityLevel(prefill.activityLevel);
     if (["lose", "maintain", "gain"].includes(prefill.goal)) setGoal(prefill.goal as Goal);
     setResult(null);
     setError("");
@@ -264,6 +267,7 @@ export default function CoachCalculator({
     onBuildDiet({
       clientName: result.input.name,
       calculationId: result.id,
+      intakeId: prefill?.intakeId ?? null,
       // إجمالي السعرات من الماكروز المعدّلة 4/4/9 (المصدر الموحّد)
       targetCalories: computedKcal,
       targetProtein: p,

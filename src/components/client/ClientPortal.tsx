@@ -12,6 +12,7 @@ import type {
   WorkoutProgressRow,
 } from "@/db/schema";
 import { INTAKE_GOAL_LABELS, type IntakeGoal } from "@/lib/calories";
+import { BODY_MEASUREMENT_FIELDS, type BodyMeasurementField } from "@/lib/body-measurements";
 import { itemsTotals, mealOptions, type DietItem, type Meal } from "@/lib/plans";
 import {
   Activity,
@@ -67,6 +68,15 @@ const STATUS_LABELS: Record<string, { label: string; classes: string }> = {
   paused: { label: "متوقف مؤقتاً", classes: "border-white/20 bg-white/5 text-bone/60" },
 };
 
+const BODY_MEASUREMENT_LABELS: Record<BodyMeasurementField, { ar: string; en: string }> = {
+  waistCm: { ar: "الخصر", en: "Waist" },
+  abdomenCm: { ar: "البطن", en: "Abdomen" },
+  hipsCm: { ar: "الورك", en: "Hips" },
+  chestCm: { ar: "الصدر", en: "Chest" },
+  armCm: { ar: "الذراع", en: "Arm" },
+  thighCm: { ar: "الفخذ", en: "Thigh" },
+};
+
 export default function ClientPortal() {
   const isEnglish = useUiLanguage() === "en";
   const [id, setId] = useState("");
@@ -80,6 +90,14 @@ export default function ClientPortal() {
   const [compliance, setCompliance] = useState("90");
   const [notes, setNotes] = useState("");
   const [questions, setQuestions] = useState("");
+  const [bodyMeasurements, setBodyMeasurements] = useState<Record<BodyMeasurementField, string>>({
+    waistCm: "",
+    abdomenCm: "",
+    hipsCm: "",
+    chestCm: "",
+    armCm: "",
+    thighCm: "",
+  });
   const [sending, setSending] = useState(false);
   const [checkinMsg, setCheckinMsg] = useState("");
   const [checkinErr, setCheckinErr] = useState("");
@@ -325,7 +343,17 @@ export default function ClientPortal() {
       const res = await fetch("/api/checkins", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ intakeId: data.intake.id, weight: Number(weight), compliance: Number(compliance), notes, questions }),
+        body: JSON.stringify({
+          intakeId: data.intake.id,
+          weight: Number(weight),
+          compliance: Number(compliance),
+          notes,
+          questions,
+          ...Object.fromEntries(BODY_MEASUREMENT_FIELDS.map((field) => [
+            field,
+            bodyMeasurements[field] === "" ? null : Number(bodyMeasurements[field]),
+          ])),
+        }),
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
@@ -335,6 +363,14 @@ export default function ClientPortal() {
       setCheckinMsg(json.message);
       setNotes("");
       setQuestions("");
+      setBodyMeasurements({
+        waistCm: "",
+        abdomenCm: "",
+        hipsCm: "",
+        chestCm: "",
+        armCm: "",
+        thighCm: "",
+      });
       await load(data.intake.id, phone);
     } catch {
       setCheckinErr("تعذّر الاتصال بالخادم");
@@ -486,6 +522,13 @@ export default function ClientPortal() {
             </span>
           </h2>
         </div>
+        {!intake.targetsConfirmed && target.calories > 0 && (
+          <p className="mt-3 rounded-xl border border-amber-400/25 bg-amber-500/[0.05] px-3.5 py-2.5 text-[10px] font-bold leading-5 text-amber-100/80">
+            {isEnglish
+              ? "These calorie and macro values are an initial estimate and may be revised by your coach."
+              : "السعرات والماكروز المعروضة تقدير أولي قابل للمراجعة والتعديل من الكابتن قبل اعتماد الخطة."}
+          </p>
+        )}
 
         <div className="mt-5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
           <Progress label="السعرات" unit="سعر" value={consumed.calories} target={target.calories} remaining={remaining.calories} big />
@@ -887,6 +930,34 @@ export default function ClientPortal() {
             <label className="mb-1.5 block text-[11px] font-bold text-bone/60">أسئلتك للكابتن (اختياري)</label>
             <textarea rows={2} value={questions} onChange={(e) => setQuestions(e.target.value)} className="field resize-none" placeholder="مثال: أقدر أكل بيتزا في يوم الريفيال؟" />
           </div>
+          <fieldset className="sm:col-span-2">
+            <legend className="mb-1.5 text-[11px] font-bold text-bone/65">
+              {isEnglish ? "Body measurements in cm (optional)" : "مقاسات الجسم بالمازورة (سم) — اختياري"}
+            </legend>
+            <p className="mb-3 text-[10px] leading-5 text-bone/40">
+              {isEnglish
+                ? "Measure with the tape level and snug, without compressing the skin."
+                : "قِس بالمازورة أفقياً دون شدّها على الجلد."}
+            </p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {BODY_MEASUREMENT_FIELDS.map((field) => (
+                <label key={field} className="text-[10px] font-bold text-bone/55">
+                  {isEnglish ? BODY_MEASUREMENT_LABELS[field].en : BODY_MEASUREMENT_LABELS[field].ar}
+                  <input
+                    type="number"
+                    min="1"
+                    max={field === "armCm" ? "100" : field === "thighCm" ? "150" : "250"}
+                    step="0.1"
+                    inputMode="decimal"
+                    value={bodyMeasurements[field]}
+                    onChange={(event) => setBodyMeasurements((current) => ({ ...current, [field]: event.target.value }))}
+                    className="field mt-1 !px-3 !py-2 text-xs"
+                    placeholder="cm"
+                  />
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
           {checkinErr && <div className="sm:col-span-2 rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-2.5 text-[11px] font-bold text-red-200">{checkinErr}</div>}
           {checkinMsg && <div className="sm:col-span-2 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-4 py-2.5 text-[11px] font-bold text-emerald-200">{checkinMsg}</div>}
@@ -914,6 +985,15 @@ export default function ClientPortal() {
                     </span>
                   </span>
                 </div>
+                {BODY_MEASUREMENT_FIELDS.some((field) => c[field] !== null) && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {BODY_MEASUREMENT_FIELDS.filter((field) => c[field] !== null).map((field) => (
+                      <span key={field} className="rounded-full border border-gold-500/20 bg-gold-500/[0.05] px-2.5 py-1 text-[9px] font-bold text-bone/65">
+                        {isEnglish ? BODY_MEASUREMENT_LABELS[field].en : BODY_MEASUREMENT_LABELS[field].ar}: {c[field]} cm
+                      </span>
+                    ))}
+                  </div>
+                )}
                 {c.notes && <p className="mt-2 text-[11px] leading-6 text-bone/55">📝 {c.notes}</p>}
                 {c.questions && <p className="mt-1.5 text-[11px] leading-6 text-bone/55">❓ {c.questions}</p>}
                 {c.coachReply ? (

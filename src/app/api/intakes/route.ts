@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import { intakes } from "@/db/schema";
+import { BODY_MEASUREMENT_FIELDS, measurementErrorMessage, parseBodyMeasurements } from "@/lib/body-measurements";
 import { ACTIVITY_LABELS, assessIntake, type ActivityKey, type IntakeGoal } from "@/lib/calories";
 import { isCoachAuthorized, unauthorized } from "@/lib/coach-auth";
 import { ensureSchema } from "@/lib/ensure-schema";
@@ -20,6 +21,7 @@ export async function POST(req: Request) {
     const phone = String(body.phone ?? "").trim();
     const age = Number(body.age);
     const gender = body.gender === "female" ? "female" : "male";
+    const language = String(body.language ?? "ar");
     const height = Number(body.height);
     const weight = Number(body.weight);
     const intakeGoal = String(body.goal ?? "") as IntakeGoal;
@@ -43,6 +45,11 @@ export async function POST(req: Request) {
     const medications = String(body.medications ?? "").trim();
     const diagnosisDuration = String(body.diagnosisDuration ?? "").trim();
     const doctorPhone = String(body.doctorPhone ?? "").trim();
+    const parsedMeasurements = parseBodyMeasurements(
+      Object.fromEntries(BODY_MEASUREMENT_FIELDS.map((field) => [field, body[field]])),
+      gender,
+      true,
+    );
     const FLOOR_PRICES: Record<string, number> = { starter: 499, transform: 1350, elite: 2600 };
     const floorPrice = FLOOR_PRICES[floorPackageId] ?? 499;
     const floorPaid = trainingType === "floor" ? Math.min(floorPrice, Math.max(0, paidAmount)) : 0;
@@ -58,6 +65,11 @@ export async function POST(req: Request) {
       return Response.json({ ok: false, error: "برجاء إدخال وزن صحيح بالكيلوجرام" }, { status: 400 });
     if (!Number.isFinite(height) || height < 120 || height > 230)
       return Response.json({ ok: false, error: "برجاء إدخال طول صحيح بالسنتيمتر" }, { status: 400 });
+    if (!parsedMeasurements.ok)
+      return Response.json(
+        { ok: false, error: measurementErrorMessage(parsedMeasurements.error, language) },
+        { status: 400 },
+      );
     if (!INTAKE_GOALS.includes(intakeGoal))
       return Response.json({ ok: false, error: "برجاء اختيار الهدف" }, { status: 400 });
     if (!Number.isFinite(trainingDays) || trainingDays < 1 || trainingDays > 7)
@@ -97,10 +109,10 @@ export async function POST(req: Request) {
         dietPreferences: dietPreferences || null,
         bmr: base.bmr,
         tdee: base.tdee,
-        targetCalories: 0,
-        targetProtein: 0,
-        targetCarbs: 0,
-        targetFats: 0,
+        targetCalories: adjustedTarget ?? 0,
+        targetProtein: macros.protein,
+        targetCarbs: macros.carbs,
+        targetFats: macros.fats,
         targetsConfirmed: false,
         status: "new",
         trainingType,
@@ -118,6 +130,7 @@ export async function POST(req: Request) {
         medications: hasChronicCondition ? medications : null,
         diagnosisDuration: hasChronicCondition ? diagnosisDuration : null,
         doctorPhone: hasChronicCondition ? doctorPhone : null,
+        ...parsedMeasurements.data,
       })
       .returning();
 

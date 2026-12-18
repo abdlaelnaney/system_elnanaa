@@ -1,6 +1,8 @@
 import { db } from "@/db";
 import { subscriptions } from "@/db/schema";
 import { intakes } from "@/db/schema";
+import { ACTIVITY_LABELS, assessIntake, type ActivityKey, type IntakeGoal } from "@/lib/calories";
+import { BODY_MEASUREMENT_FIELDS, measurementErrorMessage, parseBodyMeasurements } from "@/lib/body-measurements";
 import { ensureSchema } from "@/lib/ensure-schema";
 import { readDataUrlField } from "@/lib/uploads";
 
@@ -21,7 +23,10 @@ export async function POST(req: Request) {
     const weight = Number(form.get("weight"));
     const height = Number(form.get("height"));
     const gender = form.get("gender") === "female" ? "female" : "male";
+    const language = String(form.get("language") ?? "ar");
     const goal = String(form.get("goal") ?? "").trim();
+    const activityLevel = String(form.get("activityLevel") ?? "moderate") as ActivityKey;
+    const trainingDays = Number(form.get("trainingDays") ?? 4);
     const packageId = String(form.get("packageId") ?? "").trim();
     const paymentMethod = String(form.get("paymentMethod") ?? "").trim();
     const paymentReference = String(form.get("paymentReference") ?? "").trim();
@@ -37,6 +42,10 @@ export async function POST(req: Request) {
     const medications = String(form.get("medications") ?? "").trim();
     const diagnosisDuration = String(form.get("diagnosisDuration") ?? "").trim();
     const doctorPhone = String(form.get("doctorPhone") ?? "").trim();
+    const measurementValues = Object.fromEntries(
+      BODY_MEASUREMENT_FIELDS.map((field) => [field, form.get(field)]),
+    );
+    const parsedMeasurements = parseBodyMeasurements(measurementValues, gender, true);
     const FLOOR_PRICES: Record<string, number> = { starter: 499, transform: 1350, elite: 2600 };
 
     if (name.length < 2) {
@@ -53,6 +62,21 @@ export async function POST(req: Request) {
     }
     if (!Number.isFinite(height) || height < 90 || height > 230) {
       return Response.json({ ok: false, error: "برجاء إدخال طول صحيح" }, { status: 400 });
+    }
+    if (!["lose", "maintain", "gain"].includes(goal)) {
+      return Response.json({ ok: false, error: "برجاء اختيار الهدف" }, { status: 400 });
+    }
+    if (!Object.keys(ACTIVITY_LABELS).includes(activityLevel)) {
+      return Response.json({ ok: false, error: "برجاء اختيار مستوى النشاط" }, { status: 400 });
+    }
+    if (!Number.isInteger(trainingDays) || trainingDays < 1 || trainingDays > 7) {
+      return Response.json({ ok: false, error: "عدد أيام التمرين يجب أن يكون بين 1 و7" }, { status: 400 });
+    }
+    if (!parsedMeasurements.ok) {
+      return Response.json({
+        ok: false,
+        error: measurementErrorMessage(parsedMeasurements.error, language),
+      }, { status: 400 });
     }
     if (!["starter", "transform", "elite"].includes(packageId)) {
       return Response.json({ ok: false, error: "برجاء اختيار الباقة" }, { status: 400 });
@@ -93,6 +117,17 @@ export async function POST(req: Request) {
     }
     const floorRemaining =
       trainingType === "floor" && remainingDue ? requestedRemaining : 0;
+    const intakeGoal: IntakeGoal =
+      goal === "gain" ? "bulk" : goal === "maintain" ? "performance" : "cut";
+    const estimate = assessIntake({
+      age: Math.round(age),
+      gender,
+      weight,
+      height,
+      activityLevel,
+      intakeGoal,
+      trainingDays,
+    });
 
     const [intakeRow] = await db.transaction(async (tx) => {
       await tx.insert(subscriptions).values({
@@ -122,6 +157,7 @@ export async function POST(req: Request) {
         medications: hasChronicCondition ? medications : null,
         diagnosisDuration: hasChronicCondition ? diagnosisDuration : null,
         doctorPhone: hasChronicCondition ? doctorPhone : null,
+        ...parsedMeasurements.data,
       });
 
       return tx.insert(intakes).values({
@@ -131,18 +167,18 @@ export async function POST(req: Request) {
         gender,
         height,
         weight,
-        goal: goal === "gain" ? "bulk" : goal === "maintain" ? "performance" : "cut",
-        trainingDays: 4,
-        activityLevel: "moderate",
+        goal: intakeGoal,
+        trainingDays: Math.round(trainingDays),
+        activityLevel,
         neat: 30,
         injuries: hasChronicCondition ? `${chronicDisease}${diabetesType ? ` (${diabetesType})` : ""}` : null,
         dietPreferences: notes || null,
-        bmr: 0,
-        tdee: 0,
-        targetCalories: 0,
-        targetProtein: 0,
-        targetCarbs: 0,
-        targetFats: 0,
+        bmr: estimate.base.bmr,
+        tdee: estimate.base.tdee,
+        targetCalories: estimate.adjustedTarget ?? 0,
+        targetProtein: estimate.macros.protein,
+        targetCarbs: estimate.macros.carbs,
+        targetFats: estimate.macros.fats,
         status: "new",
         targetsConfirmed: false,
         trainingType,
@@ -160,6 +196,7 @@ export async function POST(req: Request) {
         medications: hasChronicCondition ? medications : null,
         diagnosisDuration: hasChronicCondition ? diagnosisDuration : null,
         doctorPhone: hasChronicCondition ? doctorPhone : null,
+        ...parsedMeasurements.data,
       }).returning();
     });
 

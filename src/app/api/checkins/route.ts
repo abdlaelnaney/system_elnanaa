@@ -1,5 +1,6 @@
 import { db } from "@/db";
 import { checkins, intakes } from "@/db/schema";
+import { parseBodyMeasurements } from "@/lib/body-measurements";
 import { isCoachAuthorized, unauthorized } from "@/lib/coach-auth";
 import { ensureSchema } from "@/lib/ensure-schema";
 import { desc, eq } from "drizzle-orm";
@@ -17,6 +18,7 @@ export async function POST(req: Request) {
     const compliance = Number(body.compliance);
     const notes = String(body.notes ?? "").trim();
     const questions = String(body.questions ?? "").trim();
+    const parsedMeasurements = parseBodyMeasurements(body, "male", false);
 
     if (!Number.isInteger(intakeId) || intakeId <= 0) {
       return Response.json({ ok: false, error: "معرّف المتدرب غير صالح" }, { status: 400 });
@@ -26,6 +28,9 @@ export async function POST(req: Request) {
     }
     if (!Number.isFinite(compliance) || compliance < 0 || compliance > 100) {
       return Response.json({ ok: false, error: "نسبة الالتزام بين 0 و 100" }, { status: 400 });
+    }
+    if (!parsedMeasurements.ok) {
+      return Response.json({ ok: false, error: "برجاء إدخال مقاسات صحيحة بالسنتيمتر" }, { status: 400 });
     }
 
     const [intake] = await db
@@ -45,6 +50,7 @@ export async function POST(req: Request) {
         compliance: Math.round(compliance),
         notes: notes || null,
         questions: questions || null,
+        ...parsedMeasurements.data,
       })
       .returning();
 

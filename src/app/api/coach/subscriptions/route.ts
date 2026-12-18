@@ -1,5 +1,5 @@
 import { db } from "@/db";
-import { intakes, subscriptions, workoutProgress } from "@/db/schema";
+import { checkins, intakes, subscriptions, workoutProgress } from "@/db/schema";
 import { isCoachAuthorized, unauthorized } from "@/lib/coach-auth";
 import { ensureSchema } from "@/lib/ensure-schema";
 import { and, desc, eq, inArray } from "drizzle-orm";
@@ -23,7 +23,15 @@ export async function GET(req: Request) {
             id: intakes.id,
             name: intakes.name,
             phone: intakes.phone,
+            activityLevel: intakes.activityLevel,
+            trainingDays: intakes.trainingDays,
             waterGoalLiters: intakes.waterGoalLiters,
+            waistCm: intakes.waistCm,
+            abdomenCm: intakes.abdomenCm,
+            hipsCm: intakes.hipsCm,
+            chestCm: intakes.chestCm,
+            armCm: intakes.armCm,
+            thighCm: intakes.thighCm,
             createdAt: intakes.createdAt,
           })
           .from(intakes)
@@ -37,6 +45,20 @@ export async function GET(req: Request) {
       if (!intakeByClient.has(key)) intakeByClient.set(key, intake);
     }
     const intakeIds = Array.from(new Set(Array.from(intakeByClient.values(), (intake) => intake.id)));
+    const checkinRows = intakeIds.length > 0
+      ? await db
+          .select()
+          .from(checkins)
+          .where(inArray(checkins.intakeId, intakeIds))
+          .orderBy(desc(checkins.createdAt))
+          .limit(2000)
+      : [];
+    const latestCheckinByIntake = new Map<number, (typeof checkinRows)[number]>();
+    for (const checkin of checkinRows) {
+      if (!latestCheckinByIntake.has(checkin.intakeId)) {
+        latestCheckinByIntake.set(checkin.intakeId, checkin);
+      }
+    }
     const progressRows = intakeIds.length > 0
       ? await db
           .select({
@@ -64,10 +86,34 @@ export async function GET(req: Request) {
     }
     const data = rows.map((row) => {
       const intake = intakeByClient.get(`${row.name}\u0000${row.phone}`);
+      const latestCheckin = intake ? latestCheckinByIntake.get(intake.id) : undefined;
       return {
         ...row,
         intakeId: intake?.id ?? null,
         waterGoalLiters: intake?.waterGoalLiters ?? 2.5,
+        activityLevel: intake?.activityLevel ?? "moderate",
+        trainingDays: intake?.trainingDays ?? 4,
+        bodyMeasurements: {
+          baseline: {
+            waistCm: intake?.waistCm ?? row.waistCm,
+            abdomenCm: intake?.abdomenCm ?? row.abdomenCm,
+            hipsCm: intake?.hipsCm ?? row.hipsCm,
+            chestCm: intake?.chestCm ?? row.chestCm,
+            armCm: intake?.armCm ?? row.armCm,
+            thighCm: intake?.thighCm ?? row.thighCm,
+          },
+          latest: latestCheckin
+            ? {
+                waistCm: latestCheckin.waistCm,
+                abdomenCm: latestCheckin.abdomenCm,
+                hipsCm: latestCheckin.hipsCm,
+                chestCm: latestCheckin.chestCm,
+                armCm: latestCheckin.armCm,
+                thighCm: latestCheckin.thighCm,
+              }
+            : null,
+          latestAt: latestCheckin?.createdAt ?? null,
+        },
         workoutProgress: intake ? recentByIntake.get(intake.id) ?? [] : [],
       };
     });

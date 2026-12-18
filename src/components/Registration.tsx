@@ -1,6 +1,14 @@
 "use client";
 
-import { PACKAGE_OPTIONS } from "@/lib/calories";
+import {
+  ACTIVITY_FACTORS,
+  ACTIVITY_LABELS,
+  PACKAGE_OPTIONS,
+  assessIntake,
+  type ActivityKey,
+  type IntakeGoal,
+} from "@/lib/calories";
+import { BODY_MEASUREMENT_FIELDS, type BodyMeasurementField } from "@/lib/body-measurements";
 import { compressImage, readAsDataUrl } from "@/lib/image";
 import { useUiLanguage } from "@/lib/ui-language";
 import Link from "next/link";
@@ -14,7 +22,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Reveal from "./Reveal";
 
 type PhotoKey = "frontPhoto" | "sidePhoto" | "backPhoto";
@@ -25,6 +33,15 @@ const PHOTO_SLOTS: { key: PhotoKey; label: string }[] = [
   { key: "sidePhoto", label: "صورة جانبية" },
   { key: "backPhoto", label: "صورة خلفية" },
 ];
+
+const MEASUREMENT_LABELS: Record<BodyMeasurementField, { ar: string; en: string }> = {
+  waistCm: { ar: "الخصر", en: "Waist" },
+  abdomenCm: { ar: "البطن", en: "Abdomen" },
+  hipsCm: { ar: "الورك / الأرداف", en: "Hips" },
+  chestCm: { ar: "الصدر", en: "Chest" },
+  armCm: { ar: "الذراع", en: "Arm" },
+  thighCm: { ar: "الفخذ", en: "Thigh" },
+};
 
 /* بيانات الدفع الرسمية — مكتوبة مباشرة في الكود */
 export const INSTAPAY_NUMBER = "01015556862";
@@ -63,6 +80,21 @@ export default function Registration() {
   const paid = Math.max(0, Number(paidAmount) || 0);
   const [remainingOverride, setRemainingOverride] = useState("");
   const [hasChronicCondition, setHasChronicCondition] = useState<"yes" | "no">("no");
+  const [gender, setGender] = useState<"male" | "female">("male");
+  const [age, setAge] = useState("");
+  const [weight, setWeight] = useState("");
+  const [height, setHeight] = useState("");
+  const [goal, setGoal] = useState<"lose" | "maintain" | "gain">("lose");
+  const [activityLevel, setActivityLevel] = useState<ActivityKey>("moderate");
+  const [trainingDays, setTrainingDays] = useState("4");
+  const [measurements, setMeasurements] = useState<Record<BodyMeasurementField, string>>({
+    waistCm: "",
+    abdomenCm: "",
+    hipsCm: "",
+    chestCm: "",
+    armCm: "",
+    thighCm: "",
+  });
   const calculatedRemaining = Math.max(0, (floorPackage?.price ?? 0) - paid);
   const floorRemaining = remainingDue === "yes"
     ? Math.max(0, remainingOverride === "" ? calculatedRemaining : Number(remainingOverride) || 0)
@@ -90,6 +122,37 @@ export default function Registration() {
 
   const formRef = useRef<HTMLFormElement>(null);
 
+  const estimate = useMemo(() => {
+    const ageValue = Number(age);
+    const weightValue = Number(weight);
+    const heightValue = Number(height);
+    if (
+      !Number.isFinite(ageValue) || ageValue < 5 || ageValue > 100 ||
+      !Number.isFinite(weightValue) || weightValue < 20 || weightValue > 300 ||
+      !Number.isFinite(heightValue) || heightValue < 90 || heightValue > 230
+    ) return null;
+
+    const intakeGoal: IntakeGoal =
+      goal === "gain" ? "bulk" : goal === "maintain" ? "performance" : "cut";
+    return assessIntake({
+      age: ageValue,
+      gender,
+      weight: weightValue,
+      height: heightValue,
+      activityLevel,
+      intakeGoal,
+      trainingDays: Number(trainingDays),
+    });
+  }, [age, weight, height, gender, goal, activityLevel, trainingDays]);
+
+  const activityLabelsEn: Record<ActivityKey, string> = {
+    sedentary: "Sedentary",
+    light: "Light (1–3 training days)",
+    moderate: "Moderate (3–5 training days)",
+    active: "Active (6–7 training days)",
+    athlete: "Athlete / strenuous daily activity",
+  };
+
   useEffect(() => {
     const handler = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
@@ -110,11 +173,32 @@ export default function Registration() {
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
+    const requiredFemaleMeasurements = [
+      measurements.waistCm,
+      measurements.abdomenCm,
+      measurements.hipsCm,
+    ];
+    if (
+      gender === "female" &&
+      requiredFemaleMeasurements.some((value) => !Number.isFinite(Number(value)) || Number(value) <= 0)
+    ) {
+      setError(isEnglish
+        ? "For female registrations, waist, abdomen, and hip measurements are required."
+        : "للتسجيل كأنثى، يجب إدخال مقاسات الخصر والبطن والورك بالسنتيمتر.");
+      setStatus("error");
+      return;
+    }
     setStatus("sending");
     setError("");
 
     try {
       const data = new FormData(form);
+      data.set("language", isEnglish ? "en" : "ar");
+      data.set("gender", gender);
+      data.set("goal", goal);
+      data.set("activityLevel", activityLevel);
+      data.set("trainingDays", trainingDays);
+      BODY_MEASUREMENT_FIELDS.forEach((field) => data.set(field, measurements[field]));
       data.set("trainingType", trainingType);
       data.set("packageId", trainingType === "floor" ? floorPackageId : packageId);
       data.set("paymentMethod", trainingType === "floor" ? "gym" : paymentMethod);
@@ -162,6 +246,21 @@ export default function Registration() {
     setPaymentReceipt(null);
     setPaymentReceiptPreview(null);
     setHasChronicCondition("no");
+    setGender("male");
+    setAge("");
+    setWeight("");
+    setHeight("");
+    setGoal("lose");
+    setActivityLevel("moderate");
+    setTrainingDays("4");
+    setMeasurements({
+      waistCm: "",
+      abdomenCm: "",
+      hipsCm: "",
+      chestCm: "",
+      armCm: "",
+      thighCm: "",
+    });
     setClientId(null);
     setSubmittedPhone("");
     setRemainingDue("no");
@@ -283,31 +382,144 @@ export default function Registration() {
                 </div>
                 <div>
                   <label className="mb-2 block text-xs font-bold text-bone/60">{isEnglish ? "Age *" : "السن *"}</label>
-                  <input name="age" required type="number" min={5} max={100} className="field" placeholder="24" />
+                  <input name="age" required type="number" min={5} max={100} value={age} onChange={(e) => setAge(e.target.value)} className="field" placeholder="24" />
                 </div>
                 <div>
                   <label className="mb-2 block text-xs font-bold text-bone/60">{isEnglish ? "Weight (kg) *" : "الوزن (كجم) *"}</label>
-                  <input name="weight" required type="number" step="0.1" min={20} max={300} className="field" placeholder="85" />
+                  <input name="weight" required type="number" step="0.1" min={20} max={300} value={weight} onChange={(e) => setWeight(e.target.value)} className="field" placeholder="85" />
                 </div>
                 <div>
                   <label className="mb-2 block text-xs font-bold text-bone/60">{isEnglish ? "Height (cm) *" : "الطول (سم) *"}</label>
-                  <input name="height" required type="number" min={90} max={230} className="field" placeholder="178" />
+                  <input name="height" required type="number" min={90} max={230} value={height} onChange={(e) => setHeight(e.target.value)} className="field" placeholder="178" />
                 </div>
                 <div>
                   <label className="mb-2 block text-xs font-bold text-bone/60">{isEnglish ? "Gender *" : "النوع *"}</label>
-                  <select name="gender" className="field" defaultValue="male">
+                  <select name="gender" className="field" value={gender} onChange={(e) => setGender(e.target.value === "female" ? "female" : "male")}>
                     <option value="male">{isEnglish ? "Male" : "ذكر"}</option>
                     <option value="female">{isEnglish ? "Female" : "أنثى"}</option>
                   </select>
                 </div>
                 <div className="lg:col-span-2">
                   <label className="mb-2 block text-xs font-bold text-bone/60">{isEnglish ? "Main goal *" : "هدفك الرئيسي *"}</label>
-                  <select name="goal" className="field" defaultValue="lose">
-                    <option value="lose">تخسيس وحرق دهون</option>
-                    <option value="maintain">الحفاظ على الوزن وتحسين الشكل</option>
-                    <option value="gain">تضخيم وبناء عضلات</option>
+                  <select name="goal" className="field" value={goal} onChange={(e) => setGoal(e.target.value as "lose" | "maintain" | "gain")}>
+                    <option value="lose">{isEnglish ? "Fat loss" : "تخسيس وحرق دهون"}</option>
+                    <option value="maintain">{isEnglish ? "Maintain weight and improve body composition" : "الحفاظ على الوزن وتحسين الشكل"}</option>
+                    <option value="gain">{isEnglish ? "Muscle gain" : "تضخيم وبناء عضلات"}</option>
                   </select>
                 </div>
+                <div className="lg:col-span-2">
+                  <label className="mb-2 block text-xs font-bold text-bone/60">{isEnglish ? "Activity level" : "مستوى النشاط اليومي"}</label>
+                  <select name="activityLevel" className="field" value={activityLevel} onChange={(e) => setActivityLevel(e.target.value as ActivityKey)}>
+                    {(Object.keys(ACTIVITY_LABELS) as ActivityKey[]).map((level) => (
+                      <option key={level} value={level}>{isEnglish ? activityLabelsEn[level] : ACTIVITY_LABELS[level]}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-2 block text-xs font-bold text-bone/60">{isEnglish ? "Training days per week" : "أيام التمرين أسبوعياً"}</label>
+                  <select name="trainingDays" className="field" value={trainingDays} onChange={(e) => setTrainingDays(e.target.value)}>
+                    {[1, 2, 3, 4, 5, 6, 7].map((days) => (
+                      <option key={days} value={days}>{days}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </fieldset>
+
+            <section className="rounded-2xl border border-gold-500/25 bg-gold-500/[0.05] p-4 sm:p-5" aria-live="polite">
+              <div className="flex items-start gap-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gold-500/15 text-gold-300">
+                  <BadgeCheck size={18} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-black text-gold-200">
+                    {isEnglish ? "Initial calorie & macro estimate" : "التقدير الأولي للسعرات والماكروز"}
+                  </h3>
+                  <p className="mt-1 text-[10px] leading-5 text-bone/55">
+                    {isEnglish
+                      ? "Preliminary estimate — your coach will review and may adjust it before confirming your plan."
+                      : "تقدير أولي قابل للمراجعة من الكابتن، وقد يتم تعديله قبل اعتماد خطتك."}
+                  </p>
+                  {!estimate ? (
+                    <p className="mt-3 text-[11px] font-semibold text-bone/55">
+                      {isEnglish ? "Enter age, weight, and height to see your estimate." : "أدخل السن والوزن والطول لعرض التقدير."}
+                    </p>
+                  ) : estimate.base.needsSpecialist ? (
+                    <p className="mt-3 rounded-xl border border-amber-400/25 bg-amber-500/[0.06] px-3 py-2 text-[11px] font-bold leading-6 text-amber-100">
+                      {isEnglish
+                        ? "For people under 18 with a weight-loss goal, calorie targets require review by a qualified pediatric nutrition specialist."
+                        : "لمن هم دون 18 عاماً مع هدف التخسيس، لا يُنشأ هدف تلقائي ويجب مراجعة أخصائي تغذية أطفال مؤهل."}
+                    </p>
+                  ) : (
+                    <>
+                      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {[
+                          [isEnglish ? "BMR" : "الأيض الأساسي BMR", estimate.base.bmr],
+                          [isEnglish ? `TDEE (×${ACTIVITY_FACTORS[activityLevel]})` : `الحرق اليومي TDEE (×${ACTIVITY_FACTORS[activityLevel]})`, estimate.base.tdee],
+                          [isEnglish ? "Calories / day" : "السعرات / يوم", estimate.adjustedTarget],
+                          [isEnglish ? "Equation" : "المعادلة", estimate.base.isChild ? "Schofield" : "Mifflin-St Jeor"],
+                        ].map(([label, value]) => (
+                          <div key={String(label)} className="rounded-xl border border-white/10 bg-black/10 px-3 py-2.5">
+                            <span className="block text-[9px] font-bold text-bone/40">{label}</span>
+                            <span className="mt-1 block text-sm font-black text-bone/90">{typeof value === "number" ? Math.round(value).toLocaleString(isEnglish ? "en" : "ar-EG") : value}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-2 grid grid-cols-3 gap-2">
+                        {[
+                          [isEnglish ? "Protein" : "بروتين", estimate.macros.protein, "g"],
+                          [isEnglish ? "Carbs" : "كربوهيدرات", estimate.macros.carbs, "g"],
+                          [isEnglish ? "Fat" : "دهون", estimate.macros.fats, "g"],
+                        ].map(([label, value, unit]) => (
+                          <div key={String(label)} className="rounded-xl bg-white/[0.04] px-3 py-2 text-center">
+                            <span className="block text-[9px] font-bold text-bone/45">{label}</span>
+                            <span className="text-xs font-black text-gold-200">{value} {unit}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            <fieldset>
+              <legend className="mb-2 text-base font-black sm:text-lg">
+                {isEnglish ? "Body measurements (cm)" : "مقاسات الجسم بالمازورة (سم)"}
+              </legend>
+              <p className="mb-4 rounded-xl border border-white/10 bg-white/[0.025] px-3.5 py-3 text-[10px] leading-6 text-bone/55">
+                {isEnglish
+                  ? "Measure with a flexible tape, level and snug without compressing the skin. Waist: narrowest point; abdomen: across the navel; hips: widest point. Measurements are optional for men; waist, abdomen, and hips are required for women."
+                  : "استخدم مازورة مرنة أفقية دون شدّها على الجلد: الخصر عند أضيق نقطة، البطن عند مستوى السرّة، والورك عند أعرض نقطة. المقاسات اختيارية للذكر، ومقاسات الخصر والبطن والورك مطلوبة للأنثى."}
+              </p>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {BODY_MEASUREMENT_FIELDS.map((field) => {
+                  const requiredForFemale = gender === "female" &&
+                    (field === "waistCm" || field === "abdomenCm" || field === "hipsCm");
+                  const max = field === "armCm" ? 100 : field === "thighCm" ? 150 : 250;
+                  return (
+                    <label key={field} className="text-[11px] font-bold text-bone/65">
+                      {isEnglish ? MEASUREMENT_LABELS[field].en : MEASUREMENT_LABELS[field].ar}
+                      {requiredForFemale && <span className="text-red-300"> *</span>}
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <input
+                          name={field}
+                          type="number"
+                          min={1}
+                          max={max}
+                          step="0.1"
+                          inputMode="decimal"
+                          aria-required={requiredForFemale}
+                          value={measurements[field]}
+                          onChange={(e) => setMeasurements((current) => ({ ...current, [field]: e.target.value }))}
+                          className="field min-w-0"
+                          placeholder="—"
+                        />
+                        <span className="text-[10px] text-bone/35">cm</span>
+                      </div>
+                    </label>
+                  );
+                })}
               </div>
             </fieldset>
 

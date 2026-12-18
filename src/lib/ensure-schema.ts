@@ -63,6 +63,12 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   medications text,
   diagnosis_duration text,
   doctor_phone text,
+  waist_cm double precision,
+  abdomen_cm double precision,
+  hips_cm double precision,
+  chest_cm double precision,
+  arm_cm double precision,
+  thigh_cm double precision,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS foods (
@@ -200,6 +206,12 @@ CREATE TABLE IF NOT EXISTS intakes (
   medications text,
   diagnosis_duration text,
   doctor_phone text,
+  waist_cm double precision,
+  abdomen_cm double precision,
+  hips_cm double precision,
+  chest_cm double precision,
+  arm_cm double precision,
+  thigh_cm double precision,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS checkins (
@@ -210,6 +222,12 @@ CREATE TABLE IF NOT EXISTS checkins (
   notes text,
   questions text,
   coach_reply text,
+  waist_cm double precision,
+  abdomen_cm double precision,
+  hips_cm double precision,
+  chest_cm double precision,
+  arm_cm double precision,
+  thigh_cm double precision,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS meal_logs (
@@ -292,6 +310,24 @@ ALTER TABLE intakes ADD COLUMN IF NOT EXISTS diabetes_type text;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS medications text;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS diagnosis_duration text;
 ALTER TABLE intakes ADD COLUMN IF NOT EXISTS doctor_phone text;
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS waist_cm double precision;
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS abdomen_cm double precision;
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS hips_cm double precision;
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS chest_cm double precision;
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS arm_cm double precision;
+ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS thigh_cm double precision;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS waist_cm double precision;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS abdomen_cm double precision;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS hips_cm double precision;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS chest_cm double precision;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS arm_cm double precision;
+ALTER TABLE intakes ADD COLUMN IF NOT EXISTS thigh_cm double precision;
+ALTER TABLE checkins ADD COLUMN IF NOT EXISTS waist_cm double precision;
+ALTER TABLE checkins ADD COLUMN IF NOT EXISTS abdomen_cm double precision;
+ALTER TABLE checkins ADD COLUMN IF NOT EXISTS hips_cm double precision;
+ALTER TABLE checkins ADD COLUMN IF NOT EXISTS chest_cm double precision;
+ALTER TABLE checkins ADD COLUMN IF NOT EXISTS arm_cm double precision;
+ALTER TABLE checkins ADD COLUMN IF NOT EXISTS thigh_cm double precision;
 ALTER TABLE exercises ADD COLUMN IF NOT EXISTS video_url text;
 ALTER TABLE workout_plans ADD COLUMN IF NOT EXISTS intake_id integer;
 ALTER TABLE meal_logs ADD COLUMN IF NOT EXISTS meal_type text NOT NULL DEFAULT 'سناك';

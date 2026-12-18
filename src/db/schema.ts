@@ -70,6 +70,12 @@ export const subscriptions = pgTable("subscriptions", {
   medications: text("medications"),
   diagnosisDuration: text("diagnosis_duration"),
   doctorPhone: text("doctor_phone"),
+  waistCm: real("waist_cm"),
+  abdomenCm: real("abdomen_cm"),
+  hipsCm: real("hips_cm"),
+  chestCm: real("chest_cm"),
+  armCm: real("arm_cm"),
+  thighCm: real("thigh_cm"),
   notes: text("notes"),
   status: text("status").notNull().default("pending"),
   trainingType: text("training_type").notNull().default("online"),
@@ -138,6 +144,12 @@ export const intakes = pgTable("intakes", {
   medications: text("medications"),
   diagnosisDuration: text("diagnosis_duration"),
   doctorPhone: text("doctor_phone"),
+  waistCm: real("waist_cm"),
+  abdomenCm: real("abdomen_cm"),
+  hipsCm: real("hips_cm"),
+  chestCm: real("chest_cm"),
+  armCm: real("arm_cm"),
+  thighCm: real("thigh_cm"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -152,6 +164,12 @@ export const checkins = pgTable("checkins", {
   notes: text("notes"),
   questions: text("questions"),
   coachReply: text("coach_reply"),
+  waistCm: real("waist_cm"),
+  abdomenCm: real("abdomen_cm"),
+  hipsCm: real("hips_cm"),
+  chestCm: real("chest_cm"),
+  armCm: real("arm_cm"),
+  thighCm: real("thigh_cm"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

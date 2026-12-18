@@ -1,7 +1,8 @@
 "use client";
 
 import type { SubscriptionRow, WorkoutProgressRow } from "@/db/schema";
-import { PACKAGE_OPTIONS } from "@/lib/calories";
+import { ACTIVITY_LABELS, PACKAGE_OPTIONS, type ActivityKey } from "@/lib/calories";
+import { BODY_MEASUREMENT_FIELDS, type BodyMeasurementField } from "@/lib/body-measurements";
 import { resolveUpload } from "@/lib/plans";
 import {
   Calculator,
@@ -21,9 +22,17 @@ type ProgressSummary = Pick<
   WorkoutProgressRow,
   "id" | "dayTitle" | "exerciseName" | "weightKg" | "sets" | "reps" | "restSeconds" | "notes" | "createdAt"
 >;
+type MeasurementValues = Record<BodyMeasurementField, number | null>;
 type CoachSubscription = SubscriptionRow & {
   intakeId: number | null;
   waterGoalLiters: number;
+  activityLevel: ActivityKey;
+  trainingDays: number;
+  bodyMeasurements: {
+    baseline: MeasurementValues;
+    latest: MeasurementValues | null;
+    latestAt: Date | string | null;
+  };
   workoutProgress: ProgressSummary[];
 };
 
@@ -31,6 +40,15 @@ const SUB_STATUS: Record<string, { label: string; classes: string }> = {
   pending: { label: "قيد المراجعة", classes: "border-yellow-400/40 bg-yellow-500/10 text-yellow-200" },
   active: { label: "نشط", classes: "border-emerald-400/40 bg-emerald-500/10 text-emerald-200" },
   done: { label: "منتهي", classes: "border-white/20 bg-white/5 text-bone/60" },
+};
+
+const MEASUREMENT_LABELS: Record<BodyMeasurementField, { ar: string; en: string }> = {
+  waistCm: { ar: "الخصر", en: "Waist" },
+  abdomenCm: { ar: "البطن", en: "Abdomen" },
+  hipsCm: { ar: "الورك", en: "Hips" },
+  chestCm: { ar: "الصدر", en: "Chest" },
+  armCm: { ar: "الذراع", en: "Arm" },
+  thighCm: { ar: "الفخذ", en: "Thigh" },
 };
 
 function fmtDate(value: string | Date, isEnglish: boolean) {
@@ -172,7 +190,10 @@ export default function ClientRequests({
                     {sub.goal}
                   </span>
                 </div>
-
+                <BodyMeasurementsPanel
+                  measurements={sub.bodyMeasurements}
+                  isEnglish={isEnglish}
+                />
                 {sub.trainingType === "floor" && (
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/[0.06] px-3 py-2 text-[10px] font-bold text-bone/60">
@@ -199,12 +220,14 @@ export default function ClientRequests({
                 )}
 
                 {sub.hasChronicCondition && (
-                  <div className="mt-3 space-y-1.5 rounded-xl border border-amber-400/25 bg-amber-500/[0.06] p-3 text-[10px] leading-5 text-bone/65">
-                    <p className="font-black text-amber-200">التاريخ الطبي</p>
-                    <p>الحالة: <span className="font-bold text-bone/85">{sub.chronicDisease}{sub.diabetesType ? ` — ${sub.diabetesType === "type1" ? "النوع الأول" : "النوع الثاني"}` : ""}</span></p>
-                    <p>الأدوية: <span className="font-bold text-bone/85">{sub.medications}</span></p>
-                    <p>مدة الحالة: <span className="font-bold text-bone/85">{sub.diagnosisDuration}</span></p>
-                    <p>رقم الطبيب: <span className="font-bold text-bone/85" dir="ltr">{sub.doctorPhone}</span></p>
+                  <div className="mt-3 space-y-1.5 rounded-xl border border-red-400/35 bg-red-500/[0.08] p-3 text-[10px] leading-5 text-bone/65">
+                    <p className="font-black text-red-200">
+                      {isEnglish ? "Medical review required before confirming targets" : "تنبيه طبي: راجع الحالة قبل اعتماد السعرات والماكروز"}
+                    </p>
+                    <p>{isEnglish ? "Condition:" : "الحالة:"} <span className="font-bold text-bone/85">{sub.chronicDisease}{sub.diabetesType ? ` — ${sub.diabetesType === "type1" ? (isEnglish ? "Type 1" : "النوع الأول") : (isEnglish ? "Type 2" : "النوع الثاني")}` : ""}</span></p>
+                    <p>{isEnglish ? "Medications:" : "الأدوية:"} <span className="font-bold text-bone/85">{sub.medications}</span></p>
+                    <p>{isEnglish ? "Duration:" : "مدة الحالة:"} <span className="font-bold text-bone/85">{sub.diagnosisDuration}</span></p>
+                    <p>{isEnglish ? "Doctor phone:" : "رقم الطبيب:"} <span className="font-bold text-bone/85" dir="ltr">{sub.doctorPhone}</span></p>
                   </div>
                 )}
 
@@ -282,10 +305,12 @@ export default function ClientRequests({
                         gender: sub.gender === "female" ? "female" : "male",
                         weight: sub.weight,
                         height: sub.height,
+                        intakeId: sub.intakeId,
+                        activityLevel: sub.activityLevel,
                         goal:
-                          sub.goal.includes("تخسيس")
+                          sub.goal === "lose" || sub.goal.includes("تخسيس")
                             ? "lose"
-                            : sub.goal.includes("تضخيم")
+                            : sub.goal === "gain" || sub.goal.includes("تضخيم")
                               ? "gain"
                               : "maintain",
                       })
@@ -318,6 +343,52 @@ export default function ClientRequests({
         </div>
       )}
     </div>
+  );
+}
+
+function BodyMeasurementsPanel({
+  measurements,
+  isEnglish,
+}: {
+  measurements: CoachSubscription["bodyMeasurements"];
+  isEnglish: boolean;
+}) {
+  function chips(values: MeasurementValues) {
+    return BODY_MEASUREMENT_FIELDS
+      .filter((field) => values[field] !== null)
+      .map((field) => (
+        <span key={field} className="rounded-full border border-white/10 bg-black/10 px-2.5 py-1 text-[9px] font-bold text-bone/70">
+          {isEnglish ? MEASUREMENT_LABELS[field].en : MEASUREMENT_LABELS[field].ar}: {values[field]} cm
+        </span>
+      ));
+  }
+
+  const baseline = chips(measurements.baseline);
+  const latest = measurements.latest ? chips(measurements.latest) : [];
+
+  return (
+    <section className="mt-3 rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
+      <h4 className="text-[10px] font-black text-bone/70">
+        {isEnglish ? "Body measurements (cm)" : "مقاسات الجسم بالمازورة (سم)"}
+      </h4>
+      <div className="mt-2">
+        <p className="mb-1.5 text-[9px] font-bold text-bone/40">{isEnglish ? "Registration" : "عند التسجيل"}</p>
+        <div className="flex flex-wrap gap-1.5">
+          {baseline.length ? baseline : <span className="text-[9px] text-bone/35">{isEnglish ? "No measurements provided" : "لم تُسجّل مقاسات"}</span>}
+        </div>
+      </div>
+      {measurements.latest && (
+        <div className="mt-2.5 border-t border-white/[0.06] pt-2.5">
+          <p className="mb-1.5 text-[9px] font-bold text-bone/40">
+            {isEnglish ? "Latest follow-up" : "آخر متابعة"}
+            {measurements.latestAt && ` · ${fmtDate(measurements.latestAt, isEnglish)}`}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {latest.length ? latest : <span className="text-[9px] text-bone/35">{isEnglish ? "No measurements in this follow-up" : "لم تُسجّل مقاسات في هذه المتابعة"}</span>}
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 
