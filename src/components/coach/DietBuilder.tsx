@@ -15,6 +15,7 @@ import {
   optionTotals,
   uid,
   type DietOption,
+  type DietItem,
   type Meal,
 } from "@/lib/plans";
 import {
@@ -169,13 +170,35 @@ export default function DietBuilder({
     patchOption(mealId, optionId, { items: option.items.filter((_, i) => i !== index) });
   }
 
-  /** إضافة وصفة كاملة كخيار جديد داخل الوجبة بنقرة واحدة */
+  /** محاولة إيجاد مكون الوصفة في مكتبة الأغذية بالاسم (مقارنة غير حساسة لحالة الأحرف) */
+  function findFoodByName(name: string): FoodRow | undefined {
+    const q = name.trim().toLowerCase();
+    if (!q) return undefined;
+    return (
+      foods.find((f) => f.name.trim().toLowerCase() === q) ||
+      foods.find((f) => f.nameEn?.trim().toLowerCase() === q)
+    );
+  }
+
+  /** إضافة وصفة كاملة كخيار جديد داخل الوجبة بنقرة واحدة — مع ربط المكونات بمكتبة الأغذية */
   function addRecipeAsOption(mealId: string, recipe: RecipeRow) {
-    const options = mealOptions(getMeal(mealId));
-    const newOption: DietOption = {
-      id: uid(),
-      name: recipe.name,
-      items: (recipe.ingredients ?? []).map((ing) => ({
+    const meal = getMeal(mealId);
+    const options = mealOptions(meal);
+
+    const items: DietItem[] = (recipe.ingredients ?? []).map((ing) => {
+      const food = findFoodByName(ing.name);
+      if (food) {
+        return {
+          foodId: food.id,
+          name: food.name,
+          grams: ing.grams,
+          kcal: food.kcal,
+          protein: food.protein,
+          carbs: food.carbs,
+          fats: food.fats,
+        };
+      }
+      return {
         foodId: null,
         name: ing.name,
         grams: ing.grams,
@@ -183,19 +206,22 @@ export default function DietBuilder({
         protein: 0,
         carbs: 0,
         fats: 0,
-      })),
-    };
-    // صفرية — نضيف في نهايتها سطر القيم الإجمالية للوصفة ليظهر الحساب صحيحًا
-    newOption.items.push({
-      foodId: null,
-      name: `إجمالي الوصفة (${recipe.name})`,
-      grams: 100,
-      kcal: recipe.calories,
-      protein: recipe.protein,
-      carbs: recipe.carbs,
-      fats: recipe.fats,
+      };
     });
-    updateMeal(mealId, { options: [...options, newOption] });
+
+    const newOption: DietOption = {
+      id: uid(),
+      name: recipe.name,
+      items,
+    };
+
+    // إذا كانت الوجبة لا تحتوي إلا على خيار واحد فارغ، احلّه محلّ الخيار الجديد بدلاً من إضافة خيار إضافي
+    const firstOption = options[0];
+    const isFirstEmpty =
+      options.length === 1 && firstOption.items.length === 0;
+    const nextOptions = isFirstEmpty ? [newOption] : [...options, newOption];
+
+    updateMeal(mealId, { options: nextOptions });
     setRecipePickerMeal(null);
   }
 
@@ -465,6 +491,12 @@ export default function DietBuilder({
                                   >
                                     <span className="w-full min-w-0 flex-1 text-xs font-extrabold sm:w-auto sm:text-sm">
                                       {item.name}
+                                      {item.foodId === null && (
+                                        <span className="ml-1 inline-flex items-center gap-1 text-red-400 text-[9px] font-bold" title="مكوّن غير موجود في مكتبة الأغذية — القيم الفردية تظهر بصفر ما لم تُعدّل يدوياً">
+                                          <TriangleAlert size={10} />
+                                          غير موجود
+                                        </span>
+                                      )}
                                     </span>
                                     <div className="w-full sm:w-44">
                                       <Stepper
