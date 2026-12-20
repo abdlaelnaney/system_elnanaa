@@ -1,6 +1,40 @@
 export const WATER_CUP_ML = 250;
 export const DEFAULT_WATER_GOAL_LITERS = 2.5;
 
+export const WATER_REMINDER_INTERVALS = [60, 90] as const;
+export type WaterReminderInterval = (typeof WATER_REMINDER_INTERVALS)[number];
+
+export const WATER_REMINDER_TEXTS = {
+  ar: {
+    title: "تذكير بشرب المياه 💧",
+    body: "حافظ على ترطيب جسمك واشرب كوباً من الماء (250 مل) الآن.",
+    drinkNow: "شربت كوباية (+1)",
+    snooze: "لاحقاً",
+    every60: "كل 60 دقيقة",
+    every90: "كل 90 دقيقة",
+    off: "متوقف",
+    notificationsEnabled: "إشعارات المتصفح مفعّلة",
+    enableNotifications: "تفعيل إشعارات المتصفح",
+    notificationsBlocked: "الإشعارات محجوبة — سيعمل التنبيه داخل الصفحة",
+    testAlert: "تجربة التنبيه",
+    nextReminderIn: "التنبيه القادم خلال",
+  },
+  en: {
+    title: "Water reminder 💧",
+    body: "Time to drink a cup of water (250 ml) to stay hydrated and energized.",
+    drinkNow: "Drank a cup (+1)",
+    snooze: "Later",
+    every60: "Every 60 min",
+    every90: "Every 90 min",
+    off: "Off",
+    notificationsEnabled: "Browser notifications enabled",
+    enableNotifications: "Enable browser notifications",
+    notificationsBlocked: "Notifications blocked — in-page alert active",
+    testAlert: "Test alert",
+    nextReminderIn: "Next reminder in",
+  },
+} as const;
+
 export function getWaterTargetCups(liters: number): number {
   const safeLiters = Number.isFinite(liters) && liters > 0 ? liters : DEFAULT_WATER_GOAL_LITERS;
   return Math.max(1, Math.ceil((safeLiters * 1000) / WATER_CUP_ML));

@@ -13,12 +13,21 @@ import type {
 } from "@/db/schema";
 import { INTAKE_GOAL_LABELS, type IntakeGoal } from "@/lib/calories";
 import { BODY_MEASUREMENT_FIELDS, type BodyMeasurementField } from "@/lib/body-measurements";
-import { getWaterTargetCups, WATER_CUP_ML } from "@/lib/water";
+import {
+  getWaterTargetCups,
+  WATER_CUP_ML,
+  WATER_REMINDER_INTERVALS,
+  type WaterReminderInterval,
+  WATER_REMINDER_TEXTS,
+} from "@/lib/water";
 import { itemsTotals, mealOptions, type DietItem, type Meal } from "@/lib/plans";
 import {
   Activity,
   ArrowLeft,
   BadgeCheck,
+  Bell,
+  BellOff,
+  BellRing,
   BookOpen,
   CalendarCheck,
   Check,
@@ -29,7 +38,10 @@ import {
   Lock,
   LogIn,
   Minus,
+  Pause,
+  Play,
   Plus,
+  RotateCcw,
   Salad,
   Scale,
   Trash2,
@@ -39,6 +51,8 @@ import {
   UtensilsCrossed,
   Dumbbell,
   Video,
+  Volume2,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -78,6 +92,64 @@ const BODY_MEASUREMENT_LABELS: Record<BodyMeasurementField, { ar: string; en: st
   armCm: { ar: "الذراع", en: "Arm" },
   thighCm: { ar: "الفخذ", en: "Thigh" },
 };
+
+function playAlertTone(type: "water" | "rest") {
+  try {
+    const AudioContextClass =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return;
+    const ctx = new AudioContextClass();
+    if (ctx.state === "suspended") {
+      void ctx.resume();
+    }
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    const now = ctx.currentTime;
+
+    if (type === "water") {
+      // Pleasant water reminder chime
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(523.25, now); // C5
+      osc.frequency.setValueAtTime(659.25, now + 0.15); // E5
+      osc.frequency.setValueAtTime(783.99, now + 0.3); // G5
+      gain.gain.setValueAtTime(0.25, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+      osc.start(now);
+      osc.stop(now + 0.6);
+    } else {
+      // Workout rest completion beep
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(587.33, now); // D5
+      osc.frequency.setValueAtTime(739.99, now + 0.14); // F#5
+      osc.frequency.setValueAtTime(880, now + 0.28); // A5
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+      osc.start(now);
+      osc.stop(now + 0.6);
+    }
+  } catch {
+    // AudioContext blocked or unsupported in environment
+  }
+}
+
+function triggerVibration(pattern: number | number[] = [250, 100, 250, 100, 400]) {
+  try {
+    if (typeof window !== "undefined" && "vibrate" in navigator) {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    // Vibration blocked or unsupported
+  }
+}
+
+function formatSeconds(totalSeconds: number): string {
+  const mins = Math.floor(Math.max(0, totalSeconds) / 60);
+  const secs = Math.max(0, totalSeconds) % 60;
+  return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+}
 
 export default function ClientPortal() {
   const isEnglish = useUiLanguage() === "en";
@@ -124,6 +196,12 @@ export default function ClientPortal() {
   const [waterError, setWaterError] = useState("");
   const [playingExercise, setPlayingExercise] = useState<{ name: string; videoUrl: string | null } | null>(null);
 
+  // تنبيهات شرب المياه الدورية
+  const [waterReminderInterval, setWaterReminderInterval] = useState<0 | 60 | 90>(0);
+  const [waterReminderSecondsLeft, setWaterReminderSecondsLeft] = useState(0);
+  const [waterAlertOpen, setWaterAlertOpen] = useState(false);
+  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | "unsupported">("default");
+
   const load = useCallback(async (rawId: string | number, rawPhone: string) => {
     try {
       const res = await fetch(`/api/client?id=${encodeURIComponent(rawId)}&phone=${encodeURIComponent(rawPhone)}`);
@@ -157,6 +235,101 @@ export default function ClientPortal() {
     } catch { /* تجاهل */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // التحقق من دعم وصلاحية إشعارات المتصفح
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      if ("Notification" in window) {
+        setNotificationPermission(Notification.permission);
+      } else {
+        setNotificationPermission("unsupported");
+      }
+    }
+  }, []);
+
+  // استرجاع خيار التنبيه الدوري المحفوظ للمتدرب
+  useEffect(() => {
+    if (!data?.intake?.id) return;
+    try {
+      const saved = localStorage.getItem(`elnanaa_water_reminder_${data.intake.id}`);
+      if (saved === "60" || saved === "90") {
+        const interval = Number(saved) as 60 | 90;
+        setWaterReminderInterval(interval);
+        setWaterReminderSecondsLeft(interval * 60);
+      }
+    } catch {
+      // Ignore
+    }
+  }, [data?.intake?.id]);
+
+  // إطلاق تنبيه شرب المياه (إشعار متصفح + صوت واهتزاز + تنبيه بديل داخل الصفحة)
+  const triggerWaterAlert = useCallback(() => {
+    playAlertTone("water");
+    triggerVibration([250, 120, 250, 120, 350]);
+
+    if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+      try {
+        new Notification(
+          isEnglish ? WATER_REMINDER_TEXTS.en.title : WATER_REMINDER_TEXTS.ar.title,
+          {
+            body: isEnglish ? WATER_REMINDER_TEXTS.en.body : WATER_REMINDER_TEXTS.ar.body,
+            icon: "/favicon.ico",
+          }
+        );
+      } catch {
+        // Fallback to in-page alert
+      }
+    }
+
+    setWaterAlertOpen(true);
+  }, [isEnglish]);
+
+  // تغيير فترة التنبيه (0 = متوقف / 60 دقيقة / 90 دقيقة)
+  const changeWaterReminderInterval = useCallback(async (interval: 0 | 60 | 90) => {
+    setWaterReminderInterval(interval);
+    if (data?.intake?.id) {
+      try {
+        if (interval === 0) {
+          localStorage.removeItem(`elnanaa_water_reminder_${data.intake.id}`);
+        } else {
+          localStorage.setItem(`elnanaa_water_reminder_${data.intake.id}`, String(interval));
+        }
+      } catch {
+        // Ignore
+      }
+    }
+
+    if (interval > 0) {
+      setWaterReminderSecondsLeft(interval * 60);
+      if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "default") {
+        try {
+          const perm = await Notification.requestPermission();
+          setNotificationPermission(perm);
+        } catch {
+          // Ignore
+        }
+      }
+    } else {
+      setWaterReminderSecondsLeft(0);
+    }
+  }, [data?.intake?.id]);
+
+  // العد التنازلي لتنبيه شرب المياه الدوري
+  useEffect(() => {
+    if (waterReminderInterval <= 0) return;
+
+    const intervalTimer = window.setInterval(() => {
+      setWaterReminderSecondsLeft((prev) => {
+        if (prev <= 1) {
+          triggerWaterAlert();
+          return waterReminderInterval * 60;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(intervalTimer);
+  }, [waterReminderInterval, triggerWaterAlert]);
 
   async function login(e: React.FormEvent) {
     e.preventDefault();
@@ -755,6 +928,66 @@ export default function ClientPortal() {
           </div>
         </div>
       </section>
+        {/* قسم تنبيهات شرب المياه الدورية */}
+        <div className="mt-5 border-t border-sky-400/20 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="grid h-8 w-8 place-items-center rounded-lg bg-sky-400/15 text-sky-300">
+                <Bell size={15} />
+              </span>
+              <div>
+                <h3 className="text-xs font-black text-sky-200">
+                  {isEnglish ? "Water drinking reminders" : "تنبيهات شرب المياه الدورية"}
+                </h3>
+                <p className="text-[9px] font-bold text-bone/45">
+                  {waterReminderInterval > 0
+                    ? `${isEnglish ? WATER_REMINDER_TEXTS.en.nextReminderIn : WATER_REMINDER_TEXTS.ar.nextReminderIn} ${formatSeconds(waterReminderSecondsLeft)}`
+                    : (isEnglish ? "Stay hydrated with periodic alerts" : "تنبيهات منتظمة لتذكيرك بشرب الماء")}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[0, ...WATER_REMINDER_INTERVALS].map((interval) => {
+                const active = waterReminderInterval === interval;
+                const label =
+                  interval === 0
+                    ? (isEnglish ? WATER_REMINDER_TEXTS.en.off : WATER_REMINDER_TEXTS.ar.off)
+                    : interval === 60
+                    ? (isEnglish ? WATER_REMINDER_TEXTS.en.every60 : WATER_REMINDER_TEXTS.ar.every60)
+                    : (isEnglish ? WATER_REMINDER_TEXTS.en.every90 : WATER_REMINDER_TEXTS.ar.every90);
+                return (
+                  <button
+                    key={interval}
+                    type="button"
+                    onClick={() => void changeWaterReminderInterval(interval as 0 | 60 | 90)}
+                    className={`rounded-full border px-3 py-1.5 text-[9px] font-black transition ${
+                      active
+                        ? "border-sky-300/60 bg-sky-400/20 text-sky-200 shadow-sm"
+                        : "border-white/10 bg-white/[0.02] text-bone/50 hover:border-sky-300/30"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={triggerWaterAlert}
+                title={isEnglish ? WATER_REMINDER_TEXTS.en.testAlert : WATER_REMINDER_TEXTS.ar.testAlert}
+                className="grid h-8 w-8 place-items-center rounded-full border border-sky-300/30 bg-sky-400/10 text-sky-200 transition hover:bg-sky-400/20"
+                aria-label={isEnglish ? WATER_REMINDER_TEXTS.en.testAlert : WATER_REMINDER_TEXTS.ar.testAlert}
+              >
+                <BellRing size={14} />
+              </button>
+            </div>
+          </div>
+          {notificationPermission === "denied" && (
+            <p className="mt-2 text-[9px] font-bold text-amber-300/80">
+              {isEnglish ? WATER_REMINDER_TEXTS.en.notificationsBlocked : WATER_REMINDER_TEXTS.ar.notificationsBlocked}
+            </p>
+          )}
+        </div>
+
 
       {/* الخطط */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -1278,6 +1511,47 @@ export default function ClientPortal() {
           </section>
         </div>
       )}
+      {waterAlertOpen && (
+        <div
+          className="fixed inset-0 z-[110] grid place-items-center bg-coal-950/85 p-4 backdrop-blur-sm"
+          onClick={() => setWaterAlertOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-[1.75rem] border border-sky-400/40 bg-coal-900 p-6 text-center shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-sky-400/15 text-sky-300">
+              <Droplets size={32} />
+            </span>
+            <h3 className="mt-4 text-lg font-black text-sky-200">
+              {isEnglish ? WATER_REMINDER_TEXTS.en.title : WATER_REMINDER_TEXTS.ar.title}
+            </h3>
+            <p className="mt-2 text-xs font-bold leading-6 text-bone/70">
+              {isEnglish ? WATER_REMINDER_TEXTS.en.body : WATER_REMINDER_TEXTS.ar.body}
+            </p>
+            <div className="mt-6 flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setWaterAlertOpen(false);
+                  void updateWaterCups(data ? data.waterCups + 1 : 1);
+                }}
+                className="btn-shine w-full rounded-full bg-gradient-to-l from-sky-300 to-blue-600 py-3 text-xs font-black text-coal-950"
+              >
+                {isEnglish ? WATER_REMINDER_TEXTS.en.drinkNow : WATER_REMINDER_TEXTS.ar.drinkNow}
+              </button>
+              <button
+                type="button"
+                onClick={() => setWaterAlertOpen(false)}
+                className="w-full rounded-full border border-white/10 py-2.5 text-xs font-bold text-bone/60 hover:border-white/25 hover:text-bone"
+              >
+                {isEnglish ? WATER_REMINDER_TEXTS.en.snooze : WATER_REMINDER_TEXTS.ar.snooze}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
@@ -1312,8 +1586,13 @@ function WorkoutExerciseLogger({
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  // مؤقت راحة أثناء التمرين (60/90/120 ثانية مع بدء/إيقاف مؤقت/إعادة ضبط واهتزاز وصوت عند الانتهاء)
   const [timerRunning, setTimerRunning] = useState(false);
-  const [timerSeconds, setTimerSeconds] = useState(0);
+  const [timerSecondsLeft, setTimerSecondsLeft] = useState(90);
+  const [timerTotalDuration, setTimerTotalDuration] = useState(90);
+  const [restCompleteAlert, setRestCompleteAlert] = useState(false);
+
   const recent = [...history].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
@@ -1326,18 +1605,22 @@ function WorkoutExerciseLogger({
   const repsChange = latest && previous ? latest.reps - previous.reps : 0;
   const improved = weightChange > 0 || repsChange > 0 || volumeChange > 0;
 
+  // تشغيل العد التنازلي لمؤقت الراحة
   useEffect(() => {
     if (!timerRunning) return;
-    const timer = window.setInterval(() => {
-      setTimerSeconds((current) => {
+    const interval = window.setInterval(() => {
+      setTimerSecondsLeft((current) => {
         if (current <= 1) {
           setTimerRunning(false);
+          playAlertTone("rest");
+          triggerVibration([300, 150, 300, 150, 500]);
+          setRestCompleteAlert(true);
           return 0;
         }
         return current - 1;
       });
     }, 1000);
-    return () => window.clearInterval(timer);
+    return () => window.clearInterval(interval);
   }, [timerRunning]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -1362,17 +1645,32 @@ function WorkoutExerciseLogger({
     }
   }
 
-  function toggleRestTimer() {
-    if (timerRunning) {
-      setTimerRunning(false);
-      setTimerSeconds(0);
-      return;
-    }
-    const duration = Number(restSeconds);
-    if (Number.isInteger(duration) && duration > 0) {
-      setTimerSeconds(duration);
+  function startRestTimer(duration: number) {
+    setTimerTotalDuration(duration);
+    setTimerSecondsLeft(duration);
+    setRestSeconds(String(duration));
+    setTimerRunning(true);
+    setRestCompleteAlert(false);
+  }
+
+  function pauseRestTimer() {
+    setTimerRunning(false);
+  }
+
+  function resumeRestTimer() {
+    if (timerSecondsLeft > 0) {
       setTimerRunning(true);
+    } else {
+      startRestTimer(Number(restSeconds) || 90);
     }
+  }
+
+  function resetRestTimer() {
+    setTimerRunning(false);
+    const duration = Number(restSeconds) || 90;
+    setTimerTotalDuration(duration);
+    setTimerSecondsLeft(duration);
+    setRestCompleteAlert(false);
   }
 
   return (
@@ -1458,25 +1756,89 @@ function WorkoutExerciseLogger({
             placeholder={isEnglish ? "How did this set feel?" : "كيف كان أداؤك؟"}
           />
         </label>
-        <div className="col-span-2 flex items-end gap-2 sm:col-span-1">
-          <button
-            type="button"
-            onClick={toggleRestTimer}
-            disabled={!timerRunning && Number(restSeconds) <= 0}
-            className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-gold-500/30 px-2 text-[10px] font-black text-gold-300 disabled:opacity-40"
-          >
-            <Timer size={13} />
-            {timerRunning
-              ? `${timerSeconds}s`
-              : isEnglish ? "Start rest" : "ابدأ الراحة"}
-          </button>
-          <button
-            type="submit"
-            disabled={busy}
-            className="min-h-10 flex-1 rounded-xl bg-gold-500 px-2 text-[10px] font-black text-coal-950 disabled:opacity-50"
-          >
-            {busy ? "…" : isEnglish ? "Save session" : "حفظ الجلسة"}
-          </button>
+        <div className="col-span-2 flex flex-col gap-2.5 sm:col-span-4 border-t border-white/[0.06] pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="grid h-7 w-7 place-items-center rounded-lg bg-gold-500/15 text-gold-300">
+                <Timer size={14} />
+              </span>
+              <div>
+                <span className="text-[10px] font-black text-gold-300">
+                  {isEnglish ? "Workout rest timer" : "مؤقت راحة التمرين"}
+                </span>
+                <span className="ml-2 font-mono text-xs font-black text-bone" dir="ltr">
+                  {formatSeconds(timerSecondsLeft)}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {[60, 90, 120].map((sec) => (
+                <button
+                  key={sec}
+                  type="button"
+                  onClick={() => startRestTimer(sec)}
+                  className={`rounded-full border px-2.5 py-1 text-[9px] font-black transition ${
+                    timerTotalDuration === sec && (timerRunning || timerSecondsLeft > 0)
+                      ? "border-gold-500/50 bg-gold-500/20 text-gold-200"
+                      : "border-white/10 bg-white/[0.02] text-bone/50 hover:border-gold-500/30"
+                  }`}
+                >
+                  {sec}s
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {timerRunning ? (
+              <button
+                type="button"
+                onClick={pauseRestTimer}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/10 py-2 text-[10px] font-black text-amber-200"
+              >
+                <Pause size={13} />
+                {isEnglish ? "Pause" : "إيقاف مؤقت"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={resumeRestTimer}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/10 py-2 text-[10px] font-black text-emerald-200"
+              >
+                <Play size={13} />
+                {isEnglish ? "Start / Resume" : "بدء / استئناف"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={resetRestTimer}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/10 px-3 py-2 text-[10px] font-black text-bone/65 hover:border-white/25 hover:text-bone"
+              title={isEnglish ? "Reset" : "إعادة ضبط"}
+            >
+              <RotateCcw size={13} />
+              {isEnglish ? "Reset" : "إعادة ضبط"}
+            </button>
+            <button
+              type="submit"
+              disabled={busy}
+              className="btn-shine flex-[1.5] rounded-xl bg-gradient-to-l from-gold-300 to-gold-600 py-2 text-[10px] font-black text-coal-950 disabled:opacity-50"
+            >
+              {busy ? "…" : isEnglish ? "Save set / session" : "حفظ جلسة التمرين"}
+            </button>
+          </div>
+
+          {restCompleteAlert && (
+            <div className="flex items-center justify-between rounded-xl border border-gold-400/40 bg-gold-500/10 px-3 py-2 text-[10px] font-bold text-gold-200 animate-pulse">
+              <span>{isEnglish ? "Rest time is up! Get ready for the next set 💪" : "خلص وقت الراحة! استعد للمجموعة القادمة 💪"}</span>
+              <button
+                type="button"
+                onClick={() => setRestCompleteAlert(false)}
+                className="text-gold-300 hover:text-white"
+              >
+                <X size={13} />
+              </button>
+            </div>
+          )}
         </div>
       </form>
 
