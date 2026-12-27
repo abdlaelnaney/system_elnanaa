@@ -9,6 +9,7 @@ import {
   intakes,
   mealLogs,
   recipes,
+  subscriptions, // <-- أضف السطر ده
   workoutPlans,
   workoutProgress,
 } from "@/db/schema";
@@ -187,6 +188,16 @@ export async function GET(req: Request) {
       };
     }
 
+    const [subscriptionRow] = await db
+  .select({
+    email: subscriptions.email,
+    waterReminderInterval: subscriptions.waterReminderInterval,
+  })
+  .from(subscriptions)
+  .where(eq(subscriptions.phone, intake.phone))
+  .orderBy(desc(subscriptions.id))
+  .limit(1);
+
     return Response.json({
       ok: true,
       data: {
@@ -209,7 +220,9 @@ export async function GET(req: Request) {
         recipeBook,
         todayLogs,
         todayTotals,
-      },
+     waterReminderInterval: subscriptionRow?.waterReminderInterval ?? 0,
+        waterReminderEmail: subscriptionRow?.email ?? "",
+       },
     });
   } catch (error) {
     console.error("GET /api/client", error);

@@ -2,6 +2,7 @@
 
 import { ArrowLeft, BookOpen, LayoutDashboard, Sparkles, X } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { setUiLanguage, useUiLanguage } from "@/lib/ui-language";
 
@@ -44,6 +45,8 @@ export default function Header() {
   const [pagesOpen, setPagesOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const isEnglish = useUiLanguage() === "en";
+  const pathname = usePathname();
+const isDashboard = pathname?.startsWith("/dashboard");
   const navLabels: Record<string, string> = isEnglish
     ? {
         "#home": "Home",
@@ -97,8 +100,8 @@ export default function Header() {
             </span>
           </span>
         </button>
-
-        <nav className="hidden items-center gap-8 lg:flex">
+{!isDashboard && (
+  <nav className="hidden items-center gap-8 lg:flex">
           {NAV_LINKS.map((link) => (
             <button
               key={link.href}
@@ -110,9 +113,12 @@ export default function Header() {
             </button>
           ))}
         </nav>
+)}
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <Link
+         {!isDashboard && (
+      <>
+            <Link 
             href="/dashboard"
             title={isEnglish ? "Client login" : "دخول المتدرب"}
             className="hidden h-11 items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 text-xs font-black text-bone/70 transition hover:border-gold-500/50 hover:text-gold-300 sm:flex"
@@ -127,6 +133,8 @@ export default function Header() {
             {isEnglish ? "Register" : "التسجيل"}
             <ArrowLeft size={16} />
           </a>
+  </>
+)}
           <button
             type="button"
             onClick={() => setUiLanguage(isEnglish ? "ar" : "en")}
@@ -135,7 +143,8 @@ export default function Header() {
           >
             {isEnglish ? "EN / AR" : "AR / EN"}
           </button>
-          <button
+         {!isDashboard && (
+           <button
             onClick={() => setPagesOpen((value) => !value)}
             className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/5 text-bone sm:h-11 sm:w-11"
             aria-label={isEnglish ? "Pages and sections" : "قائمة الصفحات والأقسام"}
@@ -143,10 +152,11 @@ export default function Header() {
           >
             <LayoutDashboard size={18} />
           </button>
+    )}
         </div>
       </div>
 
-      {pagesOpen && (
+      {pagesOpen && !isDashboard && (
         <div className="fixed left-3 right-3 top-20 z-[95] mx-auto max-h-[calc(100dvh-6rem)] max-w-md overflow-y-auto rounded-[1.5rem] border border-gold-500/30 bg-coal-950/95 p-3 shadow-2xl backdrop-blur-xl sm:left-auto sm:right-5 sm:w-80">
           <div className="mb-2 px-3 py-2 text-[10px] font-black tracking-widest text-gold-400">
             {isEnglish ? "Pages & sections" : "الصفحات والأقسام"}

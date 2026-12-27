@@ -175,6 +175,31 @@ export default function ClientPortal() {
   const [sending, setSending] = useState(false);
   const [checkinMsg, setCheckinMsg] = useState("");
   const [checkinErr, setCheckinErr] = useState("");
+  const [previewImage, setPreviewImage] = useState<string | null>(null); 
+  type TransformationPhoto = {
+  id: string;
+  image: string;
+  createdAt: string;
+  note?: string;
+};
+
+type SleepEntry = {
+  id: string;
+  date: string;
+  hours: number;
+  quality: "poor" | "fair" | "good" | "great";
+};
+
+const TRANSFORMATION_STORAGE_KEY = "elnanaa_transformation_journey_v1";
+const SLEEP_STORAGE_KEY = "elnanaa_sleep_cycle_v1";
+
+const [transformationGallery, setTransformationGallery] = useState<TransformationPhoto[]>([]);
+const [sleepLogs, setSleepLogs] = useState<SleepEntry[]>([]);
+const [sleepHoursInput, setSleepHoursInput] = useState<string>("7.5");
+const [sleepQualityInput, setSleepQualityInput] = useState<SleepEntry["quality"]>("good");
+  const [imagePendingReview, setImagePendingReview] = useState(false);
+  const [selectedWeek1, setSelectedWeek1] = useState<number | null>(null);
+  const [selectedWeek2, setSelectedWeek2] = useState<number | null>(null);
 
   // السجل اليومي
   const [foodPicker, setFoodPicker] = useState(false);
@@ -201,7 +226,74 @@ export default function ClientPortal() {
   const [waterReminderSecondsLeft, setWaterReminderSecondsLeft] = useState(0);
   const [waterAlertOpen, setWaterAlertOpen] = useState(false);
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | "unsupported">("default");
+  const [reminderEmail, setReminderEmail] = useState("");
+  const [reminderSaving, setReminderSaving] = useState(false);
+  useEffect(() => {
+  try {
+    const savedGallery = localStorage.getItem(TRANSFORMATION_STORAGE_KEY);
+    if (savedGallery) {
+      setTransformationGallery(JSON.parse(savedGallery));
+    }
+    const savedSleep = localStorage.getItem(SLEEP_STORAGE_KEY);
+    if (savedSleep) {
+      setSleepLogs(JSON.parse(savedSleep));
+    }
+  } catch (err) {
+    console.error("Failed to load localStorage trackers:", err);
+  }
+}, []);
 
+const saveTransformationPhoto = (imageData: string, note?: string) => {
+  const newItem: TransformationPhoto = {
+    id: crypto.randomUUID(),
+    image: imageData,
+    createdAt: new Date().toISOString(),
+    note,
+  };
+  setTransformationGallery((prev) => {
+    const updated = [newItem, ...prev];
+    try {
+      localStorage.setItem(TRANSFORMATION_STORAGE_KEY, JSON.stringify(updated));
+    } catch (err) {
+      console.error("Failed to save transformation gallery:", err);
+    }
+    return updated;
+  });
+};
+
+const deleteTransformationPhoto = (id: string) => {
+  setTransformationGallery((prev) => {
+    const updated = prev.filter((item) => item.id !== id);
+    try {
+      localStorage.setItem(TRANSFORMATION_STORAGE_KEY, JSON.stringify(updated));
+    } catch (err) {
+      console.error("Failed to update transformation gallery:", err);
+    }
+    return updated;
+  });
+};
+
+const addSleepEntry = () => {
+  const hours = Number(sleepHoursInput);
+  if (!Number.isFinite(hours) || hours <= 0 || hours > 24) return;
+
+  const entry: SleepEntry = {
+    id: crypto.randomUUID(),
+    date: new Date().toISOString().slice(0, 10),
+    hours,
+    quality: sleepQualityInput,
+  };
+
+  setSleepLogs((prev) => {
+    const updated = [entry, ...prev];
+    try {
+      localStorage.setItem(SLEEP_STORAGE_KEY, JSON.stringify(updated));
+    } catch (err) {
+      console.error("Failed to save sleep logs:", err);
+    }
+    return updated;
+  });
+};
   const load = useCallback(async (rawId: string | number, rawPhone: string) => {
     try {
       const res = await fetch(`/api/client?id=${encodeURIComponent(rawId)}&phone=${encodeURIComponent(rawPhone)}`);
@@ -212,13 +304,29 @@ export default function ClientPortal() {
       }
       setData(json.data);
       setWeight(String(json.data.intake.weight));
-      return true;
-    } catch {
-      setError("تعذّر الاتصال بالخادم");
-      return false;
-    }
-  }, []);
+      setWaterReminderInterval(
+  json.data.waterReminderInterval === 60 || json.data.waterReminderInterval === 90
+    ? json.data.waterReminderInterval
+    : 0
+);
+const registeredEmail =
+  typeof json.data.intake?.email === "string"
+    ? json.data.intake.email.trim()
+    : typeof json.data.client?.email === "string"
+      ? json.data.client.email.trim()
+      : "";
+const savedReminderEmail =
+  typeof json.data.waterReminderEmail === "string"
+    ? json.data.waterReminderEmail.trim()
+    : "";
+setReminderEmail(savedReminderEmail || registeredEmail);
 
+return true;
+  } catch {
+    setError("تعذّر الاتصال بالخادم");
+    return false;
+  }
+}, []);
   const autoLogin = useCallback(async (rawId: string | number, rawPhone: string) => {
     setLoading(true);
     setError("");
@@ -316,7 +424,11 @@ export default function ClientPortal() {
 
   // العد التنازلي لتنبيه شرب المياه الدوري
   useEffect(() => {
-    if (waterReminderInterval <= 0) return;
+    if (waterReminderInterval <= 0) {
+  setWaterReminderSecondsLeft(0);
+  return;
+}
+    
 
     const intervalTimer = window.setInterval(() => {
       setWaterReminderSecondsLeft((prev) => {
@@ -533,10 +645,20 @@ export default function ClientPortal() {
     setWaterBusy(true);
     setWaterError("");
     try {
+      const maxAllowed = Math.max(waterTargetCups, data.waterCups);
+      const safeCups = Number.isFinite(cups) ? Math.trunc(cups) : NaN;
+      const clampedCups = Number.isFinite(safeCups)
+        ? Math.max(0, Math.min(safeCups, maxAllowed))
+        : NaN;
+      if (!Number.isInteger(clampedCups)) {
+        setWaterError("بيانات الكوب غير صحيحة");
+        setWaterBusy(false);
+        return;
+      }
       const response = await fetch("/api/daily-tracking", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "water", intakeId: data.intake.id, phone, cups }),
+        body: JSON.stringify({ action: "water", intakeId: data.intake.id, phone: data.intake.phone, cups: clampedCups }),
       });
       const json = await response.json();
       if (!response.ok || !json.ok) {
@@ -547,6 +669,30 @@ export default function ClientPortal() {
       setWaterError(saveError instanceof Error ? saveError.message : "تعذّر تحديث شرب المياه.");
     } finally {
       setWaterBusy(false);
+    }
+  }
+
+  async function saveWaterReminderSettings(nextInterval: 0 | 60 | 90, nextEmail: string) {
+    if (!data?.intake?.id || !data?.intake?.phone) return;
+    setReminderSaving(true);
+    try {
+      const res = await fetch("/api/daily-tracking", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "water-reminder",
+          intakeId: data.intake.id,
+          phone: data.intake.phone,
+          interval: nextInterval,
+          email: nextEmail.trim() || null,
+        }),
+      });
+      const result = await res.json().catch(() => null);
+      if (res.ok && result?.ok) {
+        setWaterReminderInterval(nextInterval);
+      }
+    } finally {
+      setReminderSaving(false);
     }
   }
 
@@ -764,24 +910,32 @@ export default function ClientPortal() {
           </p>
         )}
 
-        <div className="mt-5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-          <Progress isEnglish={isEnglish} label={isEnglish ? "Calories" : "السعرات"} unit={isEnglish ? "kcal" : "سعر"} value={consumed.calories} target={target.calories} remaining={remaining.calories} big />
-          <Progress isEnglish={isEnglish} label={isEnglish ? "Protein" : "البروتين"} unit={isEnglish ? "g" : "جم"} value={consumed.protein} target={target.protein} remaining={remaining.protein} />
-          <Progress isEnglish={isEnglish} label={isEnglish ? "Carbs" : "الكربوهيدرات"} unit={isEnglish ? "g" : "جم"} value={consumed.carbs} target={target.carbs} remaining={remaining.carbs} />
-          <Progress isEnglish={isEnglish} label={isEnglish ? "Fat" : "الدهون"} unit={isEnglish ? "g" : "جم"} value={consumed.fats} target={target.fats} remaining={remaining.fats} />
+        <div className="mt-3 grid grid-cols-1 gap-2 rounded-2xl border border-gold-500/20 bg-coal-900/70 p-3 xl:grid-cols-[0.95fr_1.25fr] xl:items-center">
+          {/* السعرات بارزة على اليمين */}
+          <div className="flex flex-col justify-center">
+            <Progress isEnglish={isEnglish} label={isEnglish ? "Calories" : "السعرات"} unit={isEnglish ? "kcal" : "سعر"} value={consumed.calories} target={target.calories} remaining={remaining.calories} big />
+          </div>
+          {/* البروتين والكارب والدهون مدمجين جنبها */}
+          <div className="grid grid-cols-3 gap-2">
+            <Progress isEnglish={isEnglish} label={isEnglish ? "Protein" : "البروتين"} unit={isEnglish ? "g" : "جم"} value={consumed.protein} target={target.protein} remaining={remaining.protein} />
+            <Progress isEnglish={isEnglish} label={isEnglish ? "Carbs" : "الكربوهيدرات"} unit={isEnglish ? "g" : "جم"} value={consumed.carbs} target={target.carbs} remaining={remaining.carbs} />
+            <Progress isEnglish={isEnglish} label={isEnglish ? "Fat" : "الدهون"} unit={isEnglish ? "g" : "جم"} value={consumed.fats} target={target.fats} remaining={remaining.fats} />
+          </div>
         </div>
 
-        {/* حالة فتح المكتبات */}
+        {/* وتحتهم زر هتاكل إيه النهاردة؟ */}
         {data.unlocked ? (
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-3 flex items-center justify-between gap-2">
             <button onClick={() => { setMealEditTarget(null); setTodayChoiceOpen(true); }} disabled={logBusy}
-              className="btn-shine flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-l from-gold-300 to-gold-600 py-3.5 text-sm font-black text-coal-950 disabled:opacity-60">
-              <Salad size={17} />
-              هتاكل إيه النهاردة؟
+             className="inline-flex items-center gap-2 rounded-xl border border-gold-500/30 bg-gold-500/15 px-3.5 py-2 text-xs font-bold text-gold-200 transition hover:bg-gold-500/25">
+              <Salad size={15} /> 
+              {isEnglish ? "+ Extra meal" : "+ وجبة خارج النظام"}
             </button>
           </div>
         ) : (
-          <LockedBanner reason={data.unlockReason} />
+          <div className="mt-5">
+            <LockedBanner reason={data.unlockReason} />
+          </div>
         )}
 
         {logMsg && (
@@ -798,11 +952,11 @@ export default function ClientPortal() {
             {isEnglish ? `Additional meal log (${data.todayLogs.length})` : `سجل الوجبات الإضافية اليوم (${data.todayLogs.length})`}
           </h3>
           {data.todayLogs.length === 0 ? (
-            <p className="mt-3 rounded-xl border border-dashed border-white/10 px-4 py-5 text-center text-[11px] font-bold text-bone/35">
+            <p className="mt-3 rounded-xl border border-dashed border-white/10 px-4 py-2.5 text-center text-[11px] font-bold text-bone/35">
               {data.unlocked
                 ? (isEnglish
                   ? "No extra meals logged. Coach-plan meals are tracked above when checked as eaten."
-                  : "لا توجد وجبات إضافية مسجلة؛ الوجبات المحددة من خطة الكابتن تُحسب عند تعليمها كمأكولة أعلاه.")
+                  : "لا توجد وجبات إضافية اليوم.")
                 : (isEnglish ? "Your meal log will appear here after activation." : "سيظهر سجل وجباتك هنا بعد تفعيل الاشتراك.")}
             </p>
           ) : (
@@ -851,7 +1005,233 @@ export default function ClientPortal() {
         </div>
       </section>
 
-      <section className="rounded-[1.75rem] border border-sky-400/20 bg-gradient-to-br from-sky-500/[0.08] to-coal-900/70 p-5 sm:p-6">
+      
+
+
+      {/* الخطط */}
+      <div className="grid grid-cols-1 gap-5 ">
+        <section className="rounded-[1.75rem] border border-white/10 bg-coal-900/70 p-5 sm:p-6">
+          <h2 className="flex items-center gap-2.5 text-base font-black">
+            <UtensilsCrossed size={18} className="text-gold-400" />
+            {isEnglish ? "Your nutrition plan" : "نظامك الغذائي"}
+          </h2>
+          <div className="mt-3 rounded-xl border border-gold-500/20 bg-gold-500/[0.04] p-3">
+            <p className="text-[10px] font-black text-gold-200">
+              {data.dietPlan
+                ? (isEnglish ? "Assigned plan targets" : "المستهدف من الخطة المعينة")
+                : (isEnglish ? "Current daily targets" : "المستهدف اليومي الحالي")}
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] font-bold text-bone/65 sm:grid-cols-4">
+              <span>{isEnglish ? "Calories" : "السعرات"}: {target.calories} {isEnglish ? "kcal" : "سعر"}</span>
+              <span>{isEnglish ? "Protein" : "بروتين"}: {target.protein} g</span>
+              <span>{isEnglish ? "Carbs" : "كارب"}: {target.carbs} g</span>
+              <span>{isEnglish ? "Fat" : "دهون"}: {target.fats} g</span>
+            </div>
+            {totals && (
+              <p className="mt-2 border-t border-white/[0.07] pt-2 text-[9px] font-bold text-bone/45">
+               
+               <bdi>
+  {isEnglish ? "Current plan meals" : "مجموع وجبات الخطة حالياً"}:{" "}
+ <span dir="ltr">{`${totals.calories} kcal · ${totals.protein}P · ${totals.carbs}C · ${totals.fats}F`}</span>
+ 
+</bdi>
+              </p>
+            )}
+            {totals && target?.calories ? (() => {
+  const diff = totals.calories - target.calories;
+  const ratio = Math.abs(diff) / target.calories;
+  const tone =
+    ratio <= 0.05
+      ? { bar: "bg-emerald-400", text: "text-emerald-300", label: isEnglish ? "Inside guardrail (±5%)" : "داخل النطاق المسموح" }
+      : ratio <= 0.1
+      ? { bar: "bg-amber-400", text: "text-amber-300", label: isEnglish ? "Near limit (±10%)" : "قريب من الحد" }
+      : { bar: "bg-rose-400", text: "text-rose-300", label: isEnglish ? "Outside guardrail" : "خارج النطاق المحدد" };
+  const pct = Math.min(100, Math.max(0, (totals.calories / target.calories) * 100));
+  return (
+    <div className="mt-2 space-y-1">
+      <div className="flex items-center justify-between text-[10px]">
+        <span className={tone.text}>{tone.label}</span>
+        <span dir="ltr" className="text-bone/70">{diff > 0 ? `+${Math.round(diff)}` : Math.round(diff)} kcal</span>
+      </div>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+        <div className={`h-full ${tone.bar} transition-all`} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+})() : null}
+          </div>
+          {!data.dietPlan ? (
+            data.unlocked ? (
+              <div className="mt-4 rounded-2xl border border-gold-500/25 bg-gold-500/[0.06] p-4">
+                <h3 className="text-sm font-black text-gold-300">{isEnglish ? "What will you eat today?" : "هتاكل إيه النهاردة؟"}</h3>
+                <p className="mt-2 text-[11px] leading-6 text-bone/55">
+                  {isEnglish ? "Choose a meal, food or recipe, and portion. Your remaining daily targets update immediately." : "اختَر الوجبة واختَر من مكتبة الأكل أو الوصفات وحدد الكمية؛ يخصم المتبقي فوراً."}
+                </p>
+                <button onClick={() => { setMealEditTarget(null); setTodayChoiceOpen(true); }} className="btn-shine mt-4 w-full rounded-full bg-gradient-to-l from-gold-300 to-gold-600 py-3 text-xs font-black text-coal-950">
+                  {isEnglish ? "Choose today's meal" : "اختار أكلك النهاردة"}
+                </button>
+              </div>
+            ) : (
+              <EmptyBox text="خطتك الغذائية قيد الإعداد من الكابتن — ستجدها هنا فوراً بعد اعتمادها." />
+            )
+          ) : (
+            <div className="mt-4 space-y-3">
+              <p className="text-[10px] font-semibold text-bone/45">
+                {isEnglish
+                  ? "Today's meal checklist — check a meal after eating it. Your changes are saved for today."
+                  : "قائمة وجبات اليوم — علّم على الوجبة بعد تناولها، وتُحفظ التعديلات لهذا اليوم."}
+              </p>
+              {data.unlocked && data.dietPlan && (
+                <button
+                  type="button"
+                  onClick={() => void restoreCoachPlan()}
+                  disabled={dailyPlanBusy || data.dailyMealStates.length === 0}
+                  className="rounded-full border border-white/10 px-3 py-1.5 text-[9px] font-black text-bone/55 transition hover:border-gold-500/35 hover:text-gold-200 disabled:opacity-40"
+                >
+                  {isEnglish ? "Restore coach plan" : "استعادة خطة الكابتن"}
+                </button>
+              )}
+              {dailyMeals.map((dailyMeal) => {
+                const { meal, mealKey, sourceIndex, options, items, completed } = dailyMeal;
+                const mealTotals = itemsTotals(items);
+                const categoryLabels = isEnglish
+                  ? ["Breakfast", "Lunch", "Dinner", "Snack"]
+                  : ["فطار", "غداء", "عشاء", "سناك"];
+                const isDefaultOption = (option: (typeof options)[number]) =>
+                  JSON.stringify(option.items) === JSON.stringify(items);
+                return (
+                  <div
+                    key={mealKey}
+                    className={`rounded-2xl border p-3.5 transition ${
+                      completed
+                        ? "border-emerald-400/25 bg-emerald-500/[0.04]"
+                        : "border-white/[0.07] bg-white/[0.02]"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        {data.unlocked && (
+                          <input
+                            type="checkbox"
+                            checked={completed}
+                            disabled={dailyPlanBusy}
+                            onChange={(event) => void persistDailyMeal(mealKey, meal.name, items, event.target.checked)}
+                            aria-label={isEnglish ? `Mark ${meal.name} as eaten` : `تحديد ${meal.name} كوجبة تم تناولها`}
+                           className="h-5 w-5 shrink-0 cursor-pointer rounded accent-emerald-400"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <h3 className={`truncate text-sm font-extrabold ${
+                            completed ? "text-emerald-200 line-through decoration-emerald-300/70" : "text-gold-300"
+                          }`}>
+                            {meal.name}
+                          </h3>
+                          
+                        </div>
+                      </div>
+                      <span dir="ltr" className="rounded-full bg-gold-500/10 px-2.5 py-1 text-[9px] font-black text-gold-300">
+                     {Math.round(mealTotals.calories)} kcal · {Math.round(mealTotals.protein)}P · {Math.round(mealTotals.carbs)}C · {Math.round(mealTotals.fats)}F</span>
+                    </div>
+
+                    {options.length > 1 && data.unlocked && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {options.map((option) => (
+                          <button
+                            key={option.id}
+                            type="button"
+                            disabled={dailyPlanBusy}
+                            onClick={() => void persistDailyMeal(mealKey, meal.name, option.items, completed)}
+                            className={`rounded-full border px-3 py-1.5 text-[9px] font-black transition ${
+                              isDefaultOption(option)
+                                ? "border-gold-500/40 bg-gold-500/10 text-gold-200"
+                                : "border-white/10 text-bone/50 hover:border-gold-500/30"
+                            }`}
+                          >
+                            {option.name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <ul className="mt-3 divide-y divide-white/5 rounded-xl bg-white/[0.02] px-3">
+                      {items.map((item, index) => (
+                        <li key={`${item.name}-${index}`} className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-bone/60">
+                          <span className="font-bold text-bone/80">{item.name} — {item.grams} g</span>
+                          <span className="inline-flex items-center gap-2">
+                            <span className="font-black text-gold-300/80">
+                              {Math.round((item.kcal * item.grams) / 100)} {isEnglish ? "kcal" : "سعر"}
+                            </span>
+                            {data.unlocked && (
+                              <button
+                                type="button"
+                                disabled={dailyPlanBusy}
+                                onClick={() => void persistDailyMeal(
+                                  mealKey,
+                                  meal.name,
+                                  items.filter((_, itemIndex) => itemIndex !== index),
+                                  completed,
+                                )}
+                                aria-label={isEnglish ? `Remove ${item.name}` : `حذف ${item.name} من الوجبة`}
+                                className="grid h-7 w-7 place-items-center rounded-full border border-white/10 text-bone/45 hover:border-red-400/40 hover:text-red-300 disabled:opacity-50"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                      {items.length === 0 && (
+                        <li className="text-[10px] font-bold text-bone/40">{isEnglish ? "No items yet." : "لا توجد أصناف في الوجبة بعد."}</li>
+                      )}
+                    </ul>
+
+                    {data.unlocked && (
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={dailyPlanBusy}
+                          onClick={() => openMealEditor(mealKey, meal.name, items, completed, "add")}
+                          className="rounded-full border border-gold-500/30 px-3 py-2 text-[9px] font-black text-gold-200 disabled:opacity-50"
+                        >
+                          {isEnglish ? "Add food or recipe" : "إضافة طعام أو وصفة"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={dailyPlanBusy}
+                          onClick={() => openMealEditor(mealKey, meal.name, items, completed, "replace")}
+                          className="rounded-full border border-white/10 px-3 py-2 text-[9px] font-black text-bone/55 disabled:opacity-50"
+                        >
+                          {isEnglish ? "Replace this meal" : "استبدال الوجبة"}
+                        </button>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={dailyPlanBusy}
+                          onClick={() => void persistDailyMeal(mealKey, meal.name, [], false, true)}
+                          className="rounded-full border border-red-400/20 px-3 py-2 text-[9px] font-black text-red-200/75 disabled:opacity-50 inline-flex shrink-0 items-center justify-center whitespace-nowrap"
+                        >
+                          {isEnglish ? "Remove meal today" : "حذف الوجبة اليوم"}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              {dailyMeals.length === 0 && (
+                <p className="rounded-xl border border-dashed border-white/10 px-4 py-5 text-center text-[10px] font-bold text-bone/40">
+                  {isEnglish ? "No coach-plan meals are active for today." : "لا توجد وجبات نشطة من خطة الكابتن لهذا اليوم."}
+                </p>
+              )}
+              {dailyPlanMessage && (
+                <p role="status" className="rounded-xl border border-white/10 px-3 py-2 text-[10px] font-bold text-bone/60">
+                  {dailyPlanMessage}
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+          <section className="rounded-[1.75rem] border border-sky-400/20 bg-gradient-to-br from-sky-500/[0.08] to-coal-900/70 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="grid h-11 w-11 place-items-center rounded-xl bg-sky-400/10 text-sky-300">
@@ -879,7 +1259,7 @@ export default function ClientPortal() {
             style={{ width: `${Math.min(100, (data.waterCups / waterTargetCups) * 100)}%` }}
           />
         </div>
-        <div className="mt-4 grid grid-cols-6 gap-2 sm:grid-cols-8 md:grid-cols-12">
+        <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-8">
           {Array.from({ length: waterTargetCups }, (_, index) => {
             const filled = index < data.waterCups;
             return (
@@ -980,216 +1360,42 @@ export default function ClientPortal() {
                 <BellRing size={14} />
               </button>
             </div>
+            <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center">
+  <input
+    type="email"
+    value={reminderEmail}
+    onChange={(e) => setReminderEmail(e.target.value)}
+    placeholder={isEnglish ? "Email for reminders" : "البريد الإلكتروني للتنبيهات"}
+    className="w-full rounded-lg border border-white/15 bg-black/30 px-3 py-1.5 text-xs text-white placeholder:text-white/40 focus:border-sky-400 focus:outline-none"
+  />
+  <button
+    type="button"
+    disabled={reminderSaving}
+    onClick={() =>
+      saveWaterReminderSettings(
+        waterReminderInterval,
+        reminderEmail
+      )
+    }
+    className="shrink-0 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-sky-400 disabled:opacity-50"
+  >
+    {reminderSaving
+      ? isEnglish
+        ? "Saving..."
+        : "جاري الحفظ..."
+      : isEnglish
+        ? "Save"
+        : "حفظ"}
+  </button>
+</div>
           </div>
+
           {notificationPermission === "denied" && (
             <p className="mt-2 text-[9px] font-bold text-amber-300/80">
               {isEnglish ? WATER_REMINDER_TEXTS.en.notificationsBlocked : WATER_REMINDER_TEXTS.ar.notificationsBlocked}
             </p>
           )}
         </div>
-
-
-      {/* الخطط */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <section className="rounded-[1.75rem] border border-white/10 bg-coal-900/70 p-5 sm:p-6">
-          <h2 className="flex items-center gap-2.5 text-base font-black">
-            <UtensilsCrossed size={18} className="text-gold-400" />
-            {isEnglish ? "Your nutrition plan" : "نظامك الغذائي"}
-          </h2>
-          <div className="mt-3 rounded-xl border border-gold-500/20 bg-gold-500/[0.04] p-3">
-            <p className="text-[10px] font-black text-gold-200">
-              {data.dietPlan
-                ? (isEnglish ? "Assigned plan targets" : "المستهدف من الخطة المعينة")
-                : (isEnglish ? "Current daily targets" : "المستهدف اليومي الحالي")}
-            </p>
-            <div className="mt-2 grid grid-cols-2 gap-2 text-[10px] font-bold text-bone/65 sm:grid-cols-4">
-              <span>{isEnglish ? "Calories" : "السعرات"}: {target.calories} {isEnglish ? "kcal" : "سعر"}</span>
-              <span>{isEnglish ? "Protein" : "بروتين"}: {target.protein} g</span>
-              <span>{isEnglish ? "Carbs" : "كارب"}: {target.carbs} g</span>
-              <span>{isEnglish ? "Fat" : "دهون"}: {target.fats} g</span>
-            </div>
-            {totals && (
-              <p className="mt-2 border-t border-white/[0.07] pt-2 text-[9px] font-bold text-bone/45">
-                {isEnglish ? "Current plan meals" : "مجموع وجبات الخطة حالياً"}: {totals.calories} kcal ·
-                {" "}{totals.protein}P · {totals.carbs}C · {totals.fats}F
-                {" — "}
-                {isEnglish ? "calorie difference" : "فرق السعرات"}: {totals.calories - target.calories > 0 ? "+" : ""}{totals.calories - target.calories}
-              </p>
-            )}
-          </div>
-          {!data.dietPlan ? (
-            data.unlocked ? (
-              <div className="mt-4 rounded-2xl border border-gold-500/25 bg-gold-500/[0.06] p-4">
-                <h3 className="text-sm font-black text-gold-300">{isEnglish ? "What will you eat today?" : "هتاكل إيه النهاردة؟"}</h3>
-                <p className="mt-2 text-[11px] leading-6 text-bone/55">
-                  {isEnglish ? "Choose a meal, food or recipe, and portion. Your remaining daily targets update immediately." : "اختَر الوجبة واختَر من مكتبة الأكل أو الوصفات وحدد الكمية؛ يخصم المتبقي فوراً."}
-                </p>
-                <button onClick={() => { setMealEditTarget(null); setTodayChoiceOpen(true); }} className="btn-shine mt-4 w-full rounded-full bg-gradient-to-l from-gold-300 to-gold-600 py-3 text-xs font-black text-coal-950">
-                  {isEnglish ? "Choose today's meal" : "اختار أكلك النهاردة"}
-                </button>
-              </div>
-            ) : (
-              <EmptyBox text="خطتك الغذائية قيد الإعداد من الكابتن — ستجدها هنا فوراً بعد اعتمادها." />
-            )
-          ) : (
-            <div className="mt-4 space-y-3">
-              <p className="text-[10px] font-semibold text-bone/45">
-                {isEnglish
-                  ? "Today's meal checklist — check a meal after eating it. Your changes are saved for today."
-                  : "قائمة وجبات اليوم — علّم على الوجبة بعد تناولها، وتُحفظ التعديلات لهذا اليوم."}
-              </p>
-              {data.unlocked && data.dietPlan && (
-                <button
-                  type="button"
-                  onClick={() => void restoreCoachPlan()}
-                  disabled={dailyPlanBusy || data.dailyMealStates.length === 0}
-                  className="rounded-full border border-white/10 px-3 py-1.5 text-[9px] font-black text-bone/55 transition hover:border-gold-500/35 hover:text-gold-200 disabled:opacity-40"
-                >
-                  {isEnglish ? "Restore coach plan" : "استعادة خطة الكابتن"}
-                </button>
-              )}
-              {dailyMeals.map((dailyMeal) => {
-                const { meal, mealKey, sourceIndex, options, items, completed } = dailyMeal;
-                const mealTotals = itemsTotals(items);
-                const categoryLabels = isEnglish
-                  ? ["Breakfast", "Lunch", "Dinner", "Snack"]
-                  : ["فطار", "غداء", "عشاء", "سناك"];
-                const isDefaultOption = (option: (typeof options)[number]) =>
-                  JSON.stringify(option.items) === JSON.stringify(items);
-                return (
-                  <div
-                    key={mealKey}
-                    className={`rounded-2xl border p-3.5 transition ${
-                      completed
-                        ? "border-emerald-400/25 bg-emerald-500/[0.04]"
-                        : "border-white/[0.07] bg-white/[0.02]"
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        {data.unlocked && (
-                          <input
-                            type="checkbox"
-                            checked={completed}
-                            disabled={dailyPlanBusy}
-                            onChange={(event) => void persistDailyMeal(mealKey, meal.name, items, event.target.checked)}
-                            aria-label={isEnglish ? `Mark ${meal.name} as eaten` : `تحديد ${meal.name} كوجبة تم تناولها`}
-                            className="h-4 w-4 shrink-0 accent-emerald-400 disabled:opacity-50"
-                          />
-                        )}
-                        <div className="min-w-0">
-                          <h3 className={`truncate text-sm font-extrabold ${
-                            completed ? "text-emerald-200 line-through decoration-emerald-300/70" : "text-gold-300"
-                          }`}>
-                            {meal.name}
-                          </h3>
-                          <span className="mt-1 inline-block rounded-full bg-white/[0.05] px-2 py-0.5 text-[9px] font-black text-bone/45">
-                            {categoryLabels[Math.min(sourceIndex, categoryLabels.length - 1)]}
-                          </span>
-                        </div>
-                      </div>
-                      <span className="rounded-full bg-gold-500/10 px-2.5 py-1 text-[9px] font-black text-gold-300">
-                        {Math.round(mealTotals.calories)} {isEnglish ? "kcal" : "سعر"} ·
-                        {" "}{Math.round(mealTotals.protein)}P · {Math.round(mealTotals.carbs)}C · {Math.round(mealTotals.fats)}F
-                      </span>
-                    </div>
-
-                    {options.length > 1 && data.unlocked && (
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {options.map((option) => (
-                          <button
-                            key={option.id}
-                            type="button"
-                            disabled={dailyPlanBusy}
-                            onClick={() => void persistDailyMeal(mealKey, meal.name, option.items, completed)}
-                            className={`rounded-full border px-3 py-1.5 text-[9px] font-black transition ${
-                              isDefaultOption(option)
-                                ? "border-gold-500/40 bg-gold-500/10 text-gold-200"
-                                : "border-white/10 text-bone/50 hover:border-gold-500/30"
-                            }`}
-                          >
-                            {option.name}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-
-                    <ul className="mt-3 space-y-1.5">
-                      {items.map((item, index) => (
-                        <li key={`${item.name}-${index}`} className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-bone/60">
-                          <span className="font-bold text-bone/80">{item.name} — {item.grams} g</span>
-                          <span className="inline-flex items-center gap-2">
-                            <span className="font-black text-gold-300/80">
-                              {Math.round((item.kcal * item.grams) / 100)} {isEnglish ? "kcal" : "سعر"}
-                            </span>
-                            {data.unlocked && (
-                              <button
-                                type="button"
-                                disabled={dailyPlanBusy}
-                                onClick={() => void persistDailyMeal(
-                                  mealKey,
-                                  meal.name,
-                                  items.filter((_, itemIndex) => itemIndex !== index),
-                                  completed,
-                                )}
-                                aria-label={isEnglish ? `Remove ${item.name}` : `حذف ${item.name} من الوجبة`}
-                                className="grid h-7 w-7 place-items-center rounded-full border border-white/10 text-bone/45 hover:border-red-400/40 hover:text-red-300 disabled:opacity-50"
-                              >
-                                <Trash2 size={12} />
-                              </button>
-                            )}
-                          </span>
-                        </li>
-                      ))}
-                      {items.length === 0 && (
-                        <li className="text-[10px] font-bold text-bone/40">{isEnglish ? "No items yet." : "لا توجد أصناف في الوجبة بعد."}</li>
-                      )}
-                    </ul>
-
-                    {data.unlocked && (
-                      <div className="mt-3 flex flex-wrap gap-2 border-t border-white/[0.06] pt-3">
-                        <button
-                          type="button"
-                          disabled={dailyPlanBusy}
-                          onClick={() => openMealEditor(mealKey, meal.name, items, completed, "add")}
-                          className="rounded-full border border-gold-500/30 px-3 py-2 text-[9px] font-black text-gold-200 disabled:opacity-50"
-                        >
-                          {isEnglish ? "Add food or recipe" : "إضافة طعام أو وصفة"}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={dailyPlanBusy}
-                          onClick={() => openMealEditor(mealKey, meal.name, items, completed, "replace")}
-                          className="rounded-full border border-white/10 px-3 py-2 text-[9px] font-black text-bone/55 disabled:opacity-50"
-                        >
-                          {isEnglish ? "Replace this meal" : "استبدال الوجبة"}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={dailyPlanBusy}
-                          onClick={() => void persistDailyMeal(mealKey, meal.name, [], false, true)}
-                          className="rounded-full border border-red-400/20 px-3 py-2 text-[9px] font-black text-red-200/75 disabled:opacity-50"
-                        >
-                          {isEnglish ? "Remove meal today" : "حذف الوجبة اليوم"}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-              {dailyMeals.length === 0 && (
-                <p className="rounded-xl border border-dashed border-white/10 px-4 py-5 text-center text-[10px] font-bold text-bone/40">
-                  {isEnglish ? "No coach-plan meals are active for today." : "لا توجد وجبات نشطة من خطة الكابتن لهذا اليوم."}
-                </p>
-              )}
-              {dailyPlanMessage && (
-                <p role="status" className="rounded-xl border border-white/10 px-3 py-2 text-[10px] font-bold text-bone/60">
-                  {dailyPlanMessage}
-                </p>
-              )}
-            </div>
-          )}
-        </section>
 
         <section className="rounded-[1.75rem] border border-white/10 bg-coal-900/70 p-5 sm:p-6">
           <h2 className="flex items-center gap-2.5 text-base font-black">
@@ -1335,6 +1541,162 @@ export default function ClientPortal() {
           </div>
         )}
       </section>
+{/* رحلة التحول طوال فترة الاشتراك */}
+<section className="mt-6">
+  <h3 className="text-xs font-black text-bone/60 mb-4">رحلة التحول طوال فترة الاشتراك</h3>
+
+  {/* أسابيع/محطات */}
+  {data.checkins.length > 0 && (
+    <div className="mb-4">
+      <h4 className="text-[10px] font-black text-bone/70 mb-2">أسابيع المحطات ({data.checkins.length})</h4>
+      <div className="flex gap-2 overflow-x-auto">
+        {data.checkins.map((c, i) => (
+          <div key={c.id} className="rounded-2xl border border-white/10 bg-white/[0.02] p-2 min-w-[140px]">
+            <p className="text-[9px] font-black text-bone/60">أسبوع {i + 1}</p>
+            <p className="text-[10px] font-bold text-bone/70">{new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium" }).format(new Date(c.createdAt))}</p>
+            <p className="text-[10px] font-black text-bone/55">{c.weight} كجم</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  )}
+  {data.checkins.length === 0 && <p className="text-[10px] text-bone/40 mb-4">لا توجد متابعات بعد</p>}
+
+  {/* مقارنة بين أي أسبوعين */}
+  {data.checkins.length >= 2 && (
+    <div className="mb-4">
+      <h4 className="text-[10px] font-black text-bone/70 mb-2">مقارنة بين أسبوعين</h4>
+      <div className="flex gap-2 items-center">
+        <select value={selectedWeek1 ?? ""} onChange={(e) => setSelectedWeek1(e.target.value ? Number(e.target.value) : null)} className="field">
+          <option value="">--اختر--</option>
+          {data.checkins.map((c, i) => (<option key={c.id} value={i}>{i + 1}</option>))}
+        </select>
+        <span className="text-bone/40">—</span>
+        <select value={selectedWeek2 ?? ""} onChange={(e) => setSelectedWeek2(e.target.value ? Number(e.target.value) : null)} className="field">
+          <option value="">--اختر--</option>
+          {data.checkins.map((c, i) => (<option key={c.id} value={i}>{i + 1}</option>))}
+        </select>
+      </div>
+      {selectedWeek1 !== null && selectedWeek2 !== null && selectedWeek1 !== selectedWeek2 && (
+        <p className="mt-2 text-[10px] font-bold text-bone/55">
+          الأسبوع {selectedWeek1 + 1}: {data.checkins[selectedWeek1].weight} كجم — الأسبوع {selectedWeek2 + 1}: {data.checkins[selectedWeek2].weight} كجم
+        </p>
+      )}
+    </div>
+  )}
+
+  {/* رفع صورة بمعاينة فورية وحالة انتظار مراجعة الكابتن */}
+  <div>
+    <h4 className="text-[10px] font-black text-bone/70 mb-2">رفع صورة للتحوّل</h4>
+    <input type="file" accept="image/*" className="hidden" onChange={(e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        setPreviewImage(String(ev.target?.result));
+        setImagePendingReview(true);
+        saveTransformationPhoto(String(ev.target?.result));
+      };
+      reader.readAsDataURL(file);
+    }} />
+   <button
+  type="button"
+  onClick={() => {
+    const input = document.querySelector('input[type="file"]');
+    if (input instanceof HTMLInputElement) {
+      input.click();
+    }
+  }}
+  className="btn-shine rounded-full bg-gradient-to-l from-gold-300 to-gold-600 px-4 py-2.5 text-[10px] font-black text-coal-950"
+>
+  {isEnglish ? "Upload Photo" : "رفع صورة"}
+</button>
+    {previewImage ? (
+      <div className="mt-3">
+        <img src={previewImage} alt="معاينة صورة التحوّل" className="rounded-xl w-full h-48 object-cover bg-white/[0.03]" />
+        <p className="mt-2 text-[10px] font-bold text-gold-300">{isEnglish ? "Preview" : "معاينة"}</p>
+        {imagePendingReview && <span className="inline-block mt-1 rounded-full px-2.5 py-1 text-[8px] font-black bg-amber-500/20 text-amber-300">في انتظار مراجعة الكابتن</span>}
+      </div>
+    ) : (
+      <p className="mt-2 text-[10px] text-bone/40">لا توجد صورة بعد</p>
+    )}
+  </div>
+  <div className="mt-4 space-y-4">
+  {/* معرض رحلة التحول الدائم */}
+  <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+    <div className="mb-2 flex items-center justify-between">
+      <h4 className="text-xs font-bold text-bone">رحلة التحول ({transformationGallery.length})</h4>
+    </div>
+    {transformationGallery.length === 0 ? (
+      <p className="text-[11px] text-bone/60">لا توجد صور محفوظة بعد.</p>
+    ) : (
+      <div className="grid grid-cols-3 gap-2">
+        {transformationGallery.map((item) => (
+          <div key={item.id} className="relative overflow-hidden rounded-lg border border-white/10">
+            <img
+              src={item.image}
+              alt="Transformation"
+              className="h-24 w-full object-cover"
+            />
+            <button
+              type="button"
+              onClick={() => deleteTransformationPhoto(item.id)}
+              className="mt-1 w-full bg-red-500/80 py-0.5 text-[10px] font-semibold text-white"
+            >
+              حذف
+            </button>
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+
+  {/* متتبع دورة النوم */}
+  <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+    <h4 className="mb-2 text-xs font-bold text-bone">متتبع النوم</h4>
+    <div className="flex items-center gap-2">
+      <input
+        type="number"
+        step="0.5"
+        min="0.5"
+        max="24"
+        value={sleepHoursInput}
+        onChange={(e) => setSleepHoursInput(e.target.value)}
+        className="w-20 rounded-md border border-white/15 bg-black/30 px-2 py-1 text-xs text-white"
+        placeholder="ساعات"
+      />
+      <select
+        value={sleepQualityInput}
+        onChange={(e) => setSleepQualityInput(e.target.value as SleepEntry["quality"])}
+        className="rounded-md border border-white/15 bg-black/30 px-2 py-1 text-xs text-white"
+      >
+        <option value="poor">ضعيف</option>
+        <option value="fair">مقبول</option>
+        <option value="good">جيد</option>
+        <option value="great">ممتاز</option>
+      </select>
+      <button
+        type="button"
+        onClick={addSleepEntry}
+        className="rounded-md bg-emerald-600 px-3 py-1 text-xs font-bold text-white"
+      >
+        إضافة
+      </button>
+    </div>
+    {sleepLogs.length > 0 && (
+      <div className="mt-2 space-y-1 text-[11px] text-bone/80">
+        {sleepLogs.slice(0, 5).map((log) => (
+          <div key={log.id} className="flex justify-between rounded bg-black/20 px-2 py-1">
+            <span>{log.date}</span>
+            <span>{log.hours} س — {log.quality}</span>
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+</div>
+</section>
+
 
       <button
         onClick={() => {

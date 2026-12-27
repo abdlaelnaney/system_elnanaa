@@ -4,6 +4,7 @@ import {
   dailyWaterLogs,
   dietPlans,
   intakes,
+  subscriptions,
   workoutPlans,
 } from "@/db/schema";
 import type { DietItem } from "@/lib/plans";
@@ -75,7 +76,7 @@ export async function POST(req: Request) {
     }
 
     if (body?.action === "water") {
-      const cups = Number(body.cups);
+      const cups = typeof body?.cups === "number" ? body.cups : NaN;
       let [dietPlan] = await db
         .select({ notes: dietPlans.notes })
         .from(dietPlans)
@@ -118,7 +119,7 @@ export async function POST(req: Request) {
         .limit(1);
       const maxAllowed = Math.max(maxCups, existingWaterLog?.cups ?? 0);
       if (!Number.isInteger(cups) || cups < 0 || cups > maxAllowed) {
-        return Response.json({ ok: false, error: "عدد أكواب المياه غير صالح" }, { status: 400 });
+        return Response.json({ ok: false, error: "بيانات الكوب غير صحيحة" }, { status: 400 });
       }
       const [row] = await db
         .insert(dailyWaterLogs)
@@ -129,6 +130,48 @@ export async function POST(req: Request) {
         })
         .returning();
       return Response.json({ ok: true, data: row });
+    }
+
+    if (body?.action === "water-reminder") {
+      const rawEmail = typeof body?.email === "string" ? body.email.trim() : "";
+      const interval = Number(body?.interval);
+      const validInterval = Number.isInteger(interval) && interval >= 0 ? interval : 0;
+
+     if (rawEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+        return Response.json({ ok: false, error: "البريد الإلكتروني غير صالح" }, { status: 400 });
+      }
+
+     const updatedRows = await db
+  .update(subscriptions)
+  .set({
+    ...(rawEmail ? { email: rawEmail } : {}),
+    waterReminderInterval: validInterval,
+  })
+  .where(eq(subscriptions.phone, intake.phone))
+  .returning();
+
+
+if (updatedRows.length === 0) {
+  await db.insert(subscriptions).values({
+    name: intake.name || "Client",
+    phone: intake.phone,
+    email: rawEmail || "",
+    gender: intake.gender || "male",
+    age: Number(intake.age) || 0,
+    weight: Number(intake.weight) || 0,
+    height: Number(intake.height) || 0,
+    goal: intake.goal || "general",
+    packageId: "default",
+    paymentMethod: "manual",
+    paymentReference: "portal-water-reminder",
+    waterReminderInterval: validInterval,
+  } as any);
+}
+      return Response.json({
+        ok: true,
+        email: rawEmail || undefined,
+        waterReminderInterval: validInterval,
+      });
     }
 
     if (body?.action === "restore") {

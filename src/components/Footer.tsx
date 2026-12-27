@@ -3,6 +3,7 @@
 import type { SVGProps } from "react";
 import { LayoutDashboard, Mail, MessageCircle, Music2 } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { LogoMark } from "./Header";
 import { useUiLanguage } from "@/lib/ui-language";
 
@@ -61,6 +62,8 @@ const LINKS = [
 
 export default function Footer() {
   const isEnglish = useUiLanguage() === "en";
+  const pathname = usePathname();
+if (pathname?.startsWith("/dashboard")) return null;
   const footerLinks = isEnglish
     ? [
         { href: "#about", label: "About the coach" },
