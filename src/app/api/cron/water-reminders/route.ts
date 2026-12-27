@@ -11,12 +11,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
   const testChatId = process.env.TELEGRAM_TEST_CHAT_ID;
-if (testChatId) {
-  await sendTelegramMessage(
-    testChatId,
-    "تذكير تجريبي: اشرب كوباية مية دلوقتي يا كابتن عبدالله"
-  );
-}
+
   const now = new Date();
 
   const rows = await db
