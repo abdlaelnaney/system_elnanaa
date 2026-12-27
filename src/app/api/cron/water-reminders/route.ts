@@ -10,7 +10,13 @@ export async function GET(req: Request) {
   if (secret && authHeader !== `Bearer ${secret}`) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
-
+  const testChatId = process.env.TELEGRAM_TEST_CHAT_ID;
+if (testChatId) {
+  await sendTelegramMessage(
+    testChatId,
+    "تذكير تجريبي: اشرب كوباية مية دلوقتي يا كابتن عبدالله"
+  );
+}
   const now = new Date();
 
   const rows = await db
@@ -78,3 +84,24 @@ async function sendWaterReminderEmail(email: string, intervalMinutes: number): P
   });
   return res.ok;
 }
+async function sendTelegramMessage(chatId: string, text: string) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) {
+    throw new Error("Missing TELEGRAM_BOT_TOKEN");
+  }
+
+  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      chat_id: chatId,
+      text,
+    }),
+  });
+
+  if (!res.ok) {
+    const errorBody = await res.text();
+    throw new Error(`Telegram sendMessage failed: ${errorBody}`);
+  }
+}
+
