@@ -10,7 +10,7 @@ export async function GET(req: Request) {
   if (secret && authHeader !== `Bearer ${secret}`) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
-  const testChatId = process.env.TELEGRAM_TEST_CHAT_ID;
+
 
   const now = new Date();
 
