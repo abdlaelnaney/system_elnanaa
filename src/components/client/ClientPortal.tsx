@@ -153,7 +153,7 @@ function formatSeconds(totalSeconds: number): string {
   return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
 }
 
-export default function ClientPortal({ initialTab = "dashboard" }: { initialTab?: PortalTabId }) {
+export default function ClientPortal({ initialTab = "dashboard", showTabs = true }: { initialTab?: PortalTabId; showTabs?: boolean }) {
   const isEnglish = useUiLanguage() === "en";
   const [id, setId] = useState("");
   const [phone, setPhone] = useState("");
@@ -881,6 +881,7 @@ return true;
   return (
     <>
       {/* 5-Tab Navigation */}
+      {showTabs && (
       <nav className="mb-4 flex flex-wrap gap-2 rounded-2xl border border-gold-500/20 bg-coal-900/80 p-2">
         {PORTAL_TABS.map((tab) => {
           const active = activeTab === tab.id;
@@ -896,6 +897,7 @@ return true;
           );
         })}
       </nav>
+      )}
     <div className="space-y-6">
       {/* رأس الملف */}
       <div className="rounded-[1.75rem] border border-gold-500/25 bg-gradient-to-b from-gold-500/[0.1] to-coal-900/70 p-5 sm:p-7">
