@@ -153,7 +153,7 @@ function formatSeconds(totalSeconds: number): string {
   return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
 }
 
-export default function ClientPortal() {
+export default function ClientPortal({ initialTab = "dashboard" }: { initialTab?: PortalTabId }) {
   const isEnglish = useUiLanguage() === "en";
   const [id, setId] = useState("");
   const [phone, setPhone] = useState("");
@@ -177,7 +177,7 @@ export default function ClientPortal() {
   const [sending, setSending] = useState(false);
   const [checkinMsg, setCheckinMsg] = useState("");
   const [checkinErr, setCheckinErr] = useState("");
-  const [activeTab, setActiveTab] = useState<PortalTabId>("dashboard");
+  const [activeTab, setActiveTab] = useState<PortalTabId>(initialTab);
   const [previewImage, setPreviewImage] = useState<string | null>(null); 
   type TransformationPhoto = {
   id: string;
@@ -1997,4 +1997,5 @@ function EmptyBox({ text }: { text: string }) {
     </div>
   );
 }
+
 
